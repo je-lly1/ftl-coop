@@ -12,7 +12,7 @@ You each command your own ship, BUUUT you’re fighting the same enemy! You both
 
 The enemy targets one of you at a time. It goes for the stronger ship first, then picks a target after each volley. It still favors the stronger ship, but it can only pick the same ship twice in a row. I love how that makes a fight feel like we’re really in it together. It’s also a pain to balance. :)
 
-You vote on the next beacon and sector together. If you both get a surrender offer or a bribe, you’ll need to agree. Most story choices are yours to make at your own pace.
+You vote on the next beacon and sector together. If you both get a surrender offer or a bribe, you’ll need to agree. Most story choices are yours to make at your own pace, that also means you have to wait for your slow friend..
 
 ## Important stuff!
 
