@@ -8,8 +8,12 @@ Both players need their own licensed Windows Steam copy of FTL. Close FTL
 and quit previous launchers from the tray. Back up Documents\My Games\
 FasterThanLight before testing. Use a disposable co-op run.
 
-Run FTL-Coop-Setup.exe on both PCs. Choose the same edition and check the
-folder paths. For an earlier Steam test build, select its existing folder
+If you have a standalone ZIP, extract the entire archive on both PCs.
+Run FTL Co-op.exe, choose your Steam FTL folder and a separate empty
+destination, then click Install. Skip the installer step below.
+
+For the installer, run FTL-Coop-Setup.exe on both PCs.
+Choose the same edition and check the folder paths. For an earlier Steam test build, select its existing folder
 (FTL Co-op Steam (Private) by default). A matching beta.2 through beta.9 installation shows Update. A fresh PC shows
 Install. Keep the destination separate from the original game. Allow 1 GB
 per game copy. Confirm the verified downloads if prompted. Use the Start

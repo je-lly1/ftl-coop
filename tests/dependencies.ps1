@@ -2,7 +2,7 @@
 param([string]$Cache = '')
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot
-$version = & "$root\version.ps1"
+$version = & "$root\scripts\version.ps1"
 $bridge = Join-Path $root 'bin\FtlCoop.exe'
 $package = Join-Path $root "dist\v$version"
 $launcher = Join-Path $package 'FTL Co-op.exe'

@@ -1,8 +1,9 @@
 # Offline only. Produce LAN by default, or a separate Steam build when explicitly selected.
 param([switch]$PrivateSteam, [string]$SteamSdkZip = '', [uint32]$SteamAppId = 212680)
+$repoRoot = Split-Path -Parent $PSScriptRoot
 $ErrorActionPreference = 'Stop'
 $version = & "$PSScriptRoot\version.ps1"
-$base = Join-Path $PSScriptRoot 'dist'
+$base = Join-Path $repoRoot 'dist'
 $edition = 'LAN'
 & "$PSScriptRoot\build.ps1"
 if ($PrivateSteam) {
@@ -12,25 +13,25 @@ if ($PrivateSteam) {
 } else {
     if ($SteamSdkZip -or $PSBoundParameters.ContainsKey('SteamAppId')) { throw 'Steam inputs require -PrivateSteam.' }
     & "$PSScriptRoot\build-launcher.ps1"
-    & "$PSScriptRoot\tests\dependencies.ps1"
+    & "$repoRoot\tests\dependencies.ps1"
 }
 $dir = Join-Path $base "v$version"
-& "$PSScriptRoot\tests\restore.ps1"
-& "$PSScriptRoot\tests\steam.ps1" -Dir $dir -PrivateSteam:$PrivateSteam -SteamAppId $SteamAppId
+& "$repoRoot\tests\restore.ps1"
+& "$repoRoot\tests\steam.ps1" -Dir $dir -PrivateSteam:$PrivateSteam -SteamAppId $SteamAppId
 $name = "FTL-Coop-$version-$edition-win-x64"
 $zip = Join-Path $base "$name.zip"
 $launcher = Join-Path $dir 'FTL Co-op.exe'
-$files = @($launcher, "$dir\LICENSE", "$dir\THIRD-PARTY-NOTICES.md", "$PSScriptRoot\README.md", "$PSScriptRoot\SECURITY.md", "$PSScriptRoot\CHANGELOG.md")
+# Both editions include the standalone playtest guide. The repository README links to files outside the ZIP.
+$files = @($launcher, "$dir\LICENSE", "$dir\THIRD-PARTY-NOTICES.md", "$repoRoot\SECURITY.md", "$repoRoot\CHANGELOG.md")
 if ($PrivateSteam) { $files += "$dir\steam_api64.dll" }
 else {
-    $files = @($files | Where-Object { (Split-Path -Leaf $_) -ne 'README.md' })
-    $files += "$PSScriptRoot\docs\LAN.txt"
+    $files += "$repoRoot\docs\LAN.txt"
 }
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 Compress-Archive -LiteralPath $files -DestinationPath $zip -Force
 $archive = [IO.Compression.ZipFile]::Open($zip, [IO.Compression.ZipArchiveMode]::Update)
 try {
-    [IO.Compression.ZipFileExtensions]::CreateEntryFromFile($archive, "$PSScriptRoot\docs\PLAYTEST.txt", "docs/PLAYTEST.txt") | Out-Null
+    [IO.Compression.ZipFileExtensions]::CreateEntryFromFile($archive, "$repoRoot\docs\PLAYTEST.txt", "docs/PLAYTEST.txt") | Out-Null
 } finally { $archive.Dispose() }
 $archive = [IO.Compression.ZipFile]::OpenRead($zip)
 try {
@@ -38,7 +39,7 @@ try {
     $expected += "docs/PLAYTEST.txt"
     $guide = $archive.GetEntry("docs/PLAYTEST.txt").Open()
     try {
-        if ((Get-FileHash -InputStream $guide).Hash -ne (Get-FileHash "$PSScriptRoot\docs\PLAYTEST.txt").Hash) { throw "Missing guide" }
+        if ((Get-FileHash -InputStream $guide).Hash -ne (Get-FileHash "$repoRoot\docs\PLAYTEST.txt").Hash) { throw "Missing guide" }
     } finally { $guide.Dispose() }
     foreach ($doc in $files | Where-Object { $_.EndsWith(".md") }) {
         foreach ($match in [regex]::Matches([IO.File]::ReadAllText($doc),'\]\((?!https?://|#)([^)#]+)')) {

@@ -46,7 +46,7 @@ Steam transport requires the Steam edition and its matching Steam runtime.";
                         Script = File.ReadAllBytes(Path.Combine(Get(o, "mod"), "coop.lua")),
                     };
                     if (System.Text.Encoding.UTF8.GetString(parts.Script).Contains("-- @include"))
-                        throw new InvalidDataException("Run build.ps1 first and pass --mod bin to use the assembled co-op script.");
+                        throw new InvalidDataException("Run scripts/build.ps1 first and pass --mod bin to use the assembled co-op script.");
                     var copies = new Dictionary<string, string>();
                     foreach (var name in new[] { "p1", "p2" }) copies[Path.Combine(Get(o, "out"), name)] = "coop_" + name;
                     Setup.Run(Get(o, "ftl"), parts, copies, Console.WriteLine);

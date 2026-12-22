@@ -1,9 +1,10 @@
 # Offline LAN release checks. Lua 5.3 is a development dependency only.
 param([string]$Lua = 'lua5.3', [int]$Seed = 73)
+$repoRoot = Split-Path -Parent $PSScriptRoot
 $ErrorActionPreference = 'Stop'
-Push-Location $PSScriptRoot
+Push-Location $repoRoot
 try {
-    & .\package.ps1
+    & "$PSScriptRoot\package.ps1"
     & .\tests\layout.ps1
     & .\tests\safety.ps1
     & $Lua tests/regression.lua bin/coop.lua 1

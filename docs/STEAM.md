@@ -8,15 +8,15 @@ FTL Co-op is an unofficial mod using the Steamworks SDK and FTL App ID 212680. O
 
 ## Windows setup
 
-Use `build-installer.ps1 -SteamSdkZip <path>` for the combined playtest setup. It builds and verifies both launchers, embeds only the selected SDK redistributable, and installs that DLL solely for the Steam option. Keep the combined executable out of public LAN packages. The setup does not start Steam. Players can explicitly open the installed launcher when setup finishes.
+Use `scripts/build-installer.ps1 -SteamSdkZip <path>` for the combined playtest setup. It builds and verifies both launchers, embeds only the selected SDK redistributable, and installs that DLL solely for the Steam option. Keep the combined executable out of public LAN packages. The setup does not start Steam. Players can explicitly open the installed launcher when setup finishes.
 
 ## Maintainer build path
 
 Use the original [Steamworks SDK ZIP from Valve](https://partner.steamgames.com/downloads/list) under your own agreement. Keep it outside the repository. Windows x64 packaging requires the Visual Studio C++ tools for dumpbin as well as Roslyn. The archive and runtime hashes are pinned for SDK 1.65. A newer SDK requires review of the flat API, native struct layout, callback offsets, runtime pins and tests.
 
 ```powershell
-.\package.ps1
-.\package.ps1 -PrivateSteam -SteamSdkZip 'C:\path\to\steamworks_sdk_165.zip'
+.\scripts\package.ps1
+.\scripts\package.ps1 -PrivateSteam -SteamSdkZip 'C:\path\to\steamworks_sdk_165.zip'
 .\tests\editions.ps1
 ```
 

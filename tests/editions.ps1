@@ -1,7 +1,7 @@
 # Run after packaging both editions. This test never starts a launcher or reads game saves.
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot
-$version = & "$root\version.ps1"
+$version = & "$root\scripts\version.ps1"
 $lan = Join-Path $root "dist\v$version"
 $steam = Join-Path $root "dist\private-steam\v$version"
 $work = Join-Path $root ('bin\edition-test-' + [guid]::NewGuid().ToString('N'))
@@ -19,7 +19,7 @@ foreach ($mode in 'coop','coop_steam') {
         $same = ($dir -eq $steam) -eq ($mode -eq 'coop_steam')
         $before = (Get-FileHash -LiteralPath $target).Hash
         $rejected = $false
-        try { & "$root\update.ps1" -InstallDir $folder -Launcher $file -ExpectedSha256 $hash }
+        try { & "$root\scripts\update.ps1" -InstallDir $folder -Launcher $file -ExpectedSha256 $hash }
         catch { if ($_.Exception.Message -notmatch 'same edition') { throw }; $rejected = $true }
         if ($same -eq $rejected) { throw 'Wrong edition decision' }
         $expected = if ($same) { $hash } else { $before }

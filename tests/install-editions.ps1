@@ -3,7 +3,7 @@
 param([Parameter(Mandatory=$true)][string]$Ftl, [Parameter(Mandatory=$true)][string]$Cache)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot
-$version = & "$root\version.ps1"
+$version = & "$root\scripts\version.ps1"
 $lab = Join-Path $root ('bin\install-test-' + [guid]::NewGuid().ToString('N'))
 $source = @("$Ftl\FTLGame.exe","$Ftl\ftl.dat")
 $before = (Get-FileHash -LiteralPath $source).Hash

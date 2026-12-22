@@ -6,6 +6,12 @@ Heya! Ever since I started playing FTL, I’ve wondered what it’d be like to p
 
 **[Download the Windows installer](https://github.com/je-lly1/ftl-coop/releases/download/v0.6.0-beta.10/FTL-Coop-Setup.exe)** · [SHA-256](https://github.com/je-lly1/ftl-coop/releases/download/v0.6.0-beta.10/FTL-Coop-Setup.exe.sha256) · [Release notes](https://github.com/je-lly1/ftl-coop/releases/tag/v0.6.0-beta.10)
 
+| Taking down a pirate | Defending your ally | Voting on a beacon |
+| :---: | :---: | :---: |
+| [![A pirate fighter explodes with both player ships on screen](docs/screenshots/pirate-destroyed.png)](docs/screenshots/pirate-destroyed.png) | [![Two selected crew members fight intruders aboard your ally’s ship](docs/screenshots/defend-ally.png)](docs/screenshots/defend-ally.png) | [![The beacon map shows your vote while you wait for your friend to pick a destination](docs/screenshots/beacon-vote.png)](docs/screenshots/beacon-vote.png) |
+
+*From earlier beta playtests. Click a screenshot to enlarge it.*
+
 ## How does it play?
 
 You each command your own ship, BUUUT you’re fighting the same enemy! You both see the same hull, shields, systems and crew. You can even teleport your crews aboard and fight side by side.
@@ -50,7 +56,7 @@ I’ve played a few campaigns and ironed out a bunch of bugs, but this is still.
 Use 64-bit Windows, PowerShell and Visual Studio Build Tools with Roslyn and the .NET Framework 4.8 targeting pack. Run this from the repository root for the LAN launcher. No Steam SDK or game installation is needed.
 
 ```powershell
-.\build-launcher.ps1
+.\scripts\build-launcher.ps1
 ```
 
 Output goes to `dist\v0.6.0-beta.10\FTL Co-op.exe`.
@@ -58,7 +64,7 @@ Output goes to `dist\v0.6.0-beta.10\FTL Co-op.exe`.
 For the combined installer, add the Visual C++ x64 build tools and supply your own Steamworks SDK 1.65 archive from Valve.
 
 ```powershell
-.\build-installer.ps1 -SteamSdkZip 'C:\path\to\steamworks_sdk_165.zip'
+.\scripts\build-installer.ps1 -SteamSdkZip 'C:\path\to\steamworks_sdk_165.zip'
 ```
 
 Output goes to `dist\private-steam\setup-0.6.0-beta.10\FTL-Coop-Setup.exe`.

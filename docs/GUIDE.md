@@ -37,7 +37,7 @@ If the Steam license check fails, sign in to the account with FTL and choose **S
 
 The host picks the co-op level in the lobby. Both players must also choose matching FTL difficulty and Advanced Edition settings in the hangar. See the [difficulty table](../README.md#co-op-difficulty) for the bonuses and optional veteran encounters.
 
-Co-op bonuses apply to enemies you meet after jumping together. Solo fights use normal FTL rules. The launcher remembers the host's choice and uses it in **Two windows** mode too. When using the script, choose a level from 1 to 3 with `play-local.ps1 -Level 2` and add `-Veterans` for veteran enemies.
+Co-op bonuses apply to enemies you meet after jumping together. Solo fights use normal FTL rules. The launcher remembers the host's choice and uses it in **Two windows** mode too. When using the script, choose a level from 1 to 3 with `scripts/play-local.ps1 -Level 2` and add `-Veterans` for veteran enemies.
 
 ## Saves and recovery
 
@@ -61,8 +61,8 @@ and after a commit the launchers retry the restore. Keep the backups folder inta
 
 Hyperspace offers to copy your normal profile on the first start, so you keep your unlocked ships.
 
-**Two windows** at the bottom of the launcher, or `play-local.ps1`, starts both games on one PC.
-For developer copies run `.\setup.ps1 -Ftl "C:\path\to\FTL" -Download` first, then `.\play-local.ps1`. Omit `-Download` to require previously verified dependencies in the repository's ignored `downloads` folder. Setup writes only to the development copies under `instances` and the local build/cache folders. Never point these at an existing game or personal folder.
+**Two windows** at the bottom of the launcher, or `scripts/play-local.ps1`, starts both games on one PC.
+For developer copies run `.\scripts\setup.ps1 -Ftl "C:\path\to\FTL" -Download` first, then `.\scripts\play-local.ps1`. Omit `-Download` to require previously verified dependencies in the repository's ignored `downloads` folder. Setup writes only to the development copies under `instances` and the local build/cache folders. Never point these at an existing game or personal folder.
 
 ## What is shared
 
@@ -119,7 +119,7 @@ When the run ends, **CO-OP RUN** shows both players' jumps, enemies beaten, dama
 Use 64-bit Windows, PowerShell and Visual Studio Build Tools with the .NET Framework 4.8 targeting pack and Roslyn C# compiler. From the repository root run
 
 ```powershell
-.\build-launcher.ps1
+.\scripts\build-launcher.ps1
 ```
 
 The default output is `dist\v0.6.0-beta.10\FTL Co-op.exe` with LICENSE and THIRD-PARTY-NOTICES.md. F1 displays both inside the application. The LAN build requires no game installation, dependency download or Steam SDK. Keep older executables and SDK files out of release packages.
@@ -127,18 +127,18 @@ The default output is `dist\v0.6.0-beta.10\FTL Co-op.exe` with LICENSE and THIRD
 To create the combined installer, install the Visual C++ x64 build tools for export checks and supply your own original Valve SDK archive. From the repository root run
 
 ```powershell
-.\build-installer.ps1 -SteamSdkZip 'C:\path\to\steamworks_sdk_165.zip'
+.\scripts\build-installer.ps1 -SteamSdkZip 'C:\path\to\steamworks_sdk_165.zip'
 ```
 
 Output goes to `dist\private-steam\setup-0.6.0-beta.10\FTL-Coop-Setup.exe`. The separate LAN build remains available without SDK access.
 
 ## Developer checks
 
-Run `.\verify.ps1 -Lua 'C:\path\to\lua53.exe'` for offline LAN packaging, layout, safety, dependency, restore and gameplay checks. Use Windows PowerShell, Visual Studio Build Tools and Lua 5.3. The build assembles the Lua modules in `mod` into `bin\coop.lua`. Pass `--mod bin` to the CLI.
+Run `.\scripts\verify.ps1 -Lua 'C:\path\to\lua53.exe'` for offline LAN packaging, layout, safety, dependency, restore and gameplay checks. Use Windows PowerShell, Visual Studio Build Tools and Lua 5.3. The build assembles the Lua modules in `mod` into `bin\coop.lua`. Pass `--mod bin` to the CLI.
 
-Run `.\build.ps1` to compile the bridge. Run `.\tests\dependencies.ps1` after both builds to inspect the package and test offline file validation. Run `.\tests\restore.ps1` for synthetic restore tests. With Lua 5.3, run `lua5.3 tests/sim.lua bin/coop.lua` for gameplay simulations.
+Run `.\scripts\build.ps1` to compile the bridge. Run `.\tests\dependencies.ps1` after both builds to inspect the package and test offline file validation. Run `.\tests\restore.ps1` for synthetic restore tests. With Lua 5.3, run `lua5.3 tests/sim.lua bin/coop.lua` for gameplay simulations.
 
-Run `.\tests\safety.ps1` for loopback and install checks, and `.\package.ps1` for a local ZIP and SHA-256 file. The CLI requires matching FTL_COOP_INVITE environment variables for remote LAN connections. The launcher handles pairing itself. See [Steam packaging](STEAM.md) and [beta testing](BETA.md) for packaging and remaining validation. Run tests/editions.ps1 after building both packages to check update isolation.
+Run `.\tests\safety.ps1` for loopback and install checks, and `.\scripts\package.ps1` for a local ZIP and SHA-256 file. The CLI requires matching FTL_COOP_INVITE environment variables for remote LAN connections. The launcher handles pairing itself. See [Steam packaging](STEAM.md) and [beta testing](BETA.md) for packaging and remaining validation. Run tests/editions.ps1 after building both packages to check update isolation.
 
 ## How it works
 
@@ -166,6 +166,6 @@ destination by hand. Both players should use this version because the local brid
 | `src/GameFiles.cs` | Builds the modded copies (1.6.9 rollback, Hyperspace install) |
 | `src/launcher/` | The launcher window (FTL look, lobby, save copies, tray), and finding hosts |
 | `src/Program.cs` | The same from the command line, for development |
-| `build-launcher.ps1` | Builds the local launcher and includes the notices |
-| `setup.ps1` | Rebuilds the two development copies. Run after changing `coop.lua`, with both games closed |
+| `scripts/build-launcher.ps1` | Builds the local launcher and includes the notices |
+| `scripts/setup.ps1` | Rebuilds the two development copies. Run after changing `coop.lua`, with both games closed |
 | `tests/sim.lua` | Run sync tests against a mock game with `lua5.3 tests/sim.lua bin/coop.lua` |

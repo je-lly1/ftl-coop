@@ -4,7 +4,7 @@ param([Parameter(Mandatory=$true)][string]$Ftl,[Parameter(Mandatory=$true)][stri
       [string]$Beta2Dist = '', [switch]$FreshCache)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot
-$version = & "$root\version.ps1"
+$version = & "$root\scripts\version.ps1"
 $dist = "$root\dist"
 $setup = "$dist\private-steam\setup-$version\FTL-Coop-Setup.exe"
 $lab = Join-Path $root ('bin\test-setup-' + [guid]::NewGuid().ToString('N'))
