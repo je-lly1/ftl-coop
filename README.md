@@ -19,7 +19,7 @@ You vote on the next beacon and sector together. If you both get a surrender off
 - **Scrap is SHARED.** You both earn rewards, but you spend from the same pile. Who gets shields first? Can we still afford that weapon? Talk it out!
 - **Pause is shared too.** If one of you pauses, you both pause.
 - **Click ALLY** to send supplies, cargo or even a crewmate. If your friend has intruders and you’re at the same beacon, put your crew in the teleporter and click **SEND CREW**. Your crew can fight fires, repair systems and repel boarders.
-- **Lost a ship? Stay in the run!** Meet at a store. The surviving player clicks **REVIVE ALLY** to bring you back for a heafty price tag.. but you can't put a price on your beloved friend :) can you?
+- **Lost a ship? Stay in the run!** Meet at a store. The surviving player clicks **REVIVE ALLY** to bring you back for a hefty price tag.. but you can't put a price on your beloved friend :) can you?
 
 ## Co-op difficulty
 
@@ -43,7 +43,7 @@ Tick **Veteran enemies** for a tougher opponent in about one in five shared figh
 3. Both click **Ready**. The host clicks **Launch**. Leave the launchers running in the tray.
 4. Wait for `CO-OP: connected`. Match **FTL difficulty** and **Advanced Edition** in both hangars. The host starts first, then the guest. To resume a run, both hit **Continue** from the same checkpoint.
 
-I’ve played a few campaigns and ironed out a bunch of bugs, but this is still.. well I vibe-coded it so take that as you may.. my Lua skills are a work in progress, heh. If something breaks let me know and I will get right on it
+I’ve played a few campaigns and ironed out a bunch of bugs, but this is still.. well I vibe-coded it so make of that what you will.. my Lua skills are a work in progress, heh. If something breaks let me know and I will get right on it
 <details>
 <summary><strong>Build from source</strong></summary>
 
