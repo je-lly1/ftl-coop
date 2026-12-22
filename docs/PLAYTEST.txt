@@ -1,0 +1,103 @@
+FTL CO-OP   /   PUBLIC BETA   /   0.6.0-beta.10
+
+This is an unofficial, unsigned Windows x64 beta. Back up your saves first.
+
+BEFORE INSTALLING
+
+Both players need their own licensed Windows Steam copy of FTL. Close FTL
+and quit previous launchers from the tray. Back up Documents\My Games\
+FasterThanLight before testing. Use a disposable co-op run.
+
+Run FTL-Coop-Setup.exe on both PCs. Choose the same edition and check the
+folder paths. For an earlier Steam test build, select its existing folder
+(FTL Co-op Steam (Private) by default). A matching beta.2 through beta.9 installation shows Update. A fresh PC shows
+Install. Keep the destination separate from the original game. Allow 1 GB
+per game copy. Confirm the verified downloads if prompted. Use the Start
+menu shortcut or click Open launcher after setup. No SDK is needed.
+
+STEAM FRIENDS
+
+1. Use separate Steam accounts. Sign in online and be Steam friends.
+   Try two different networks. Your Steam activity may show FTL.
+2. Choose a nickname. Use Refresh to rescan the list of hosts.
+   Both choose Steam. A clicks Host on Steam. B selects A under JOIN A
+   GAME in the launcher. Check both names, Same version and ping. Friends
+   may take a few seconds to appear. Check both are visible as playing FTL.
+3. A sets the co-op difficulty. This is separate from FTL difficulty in
+   the hangar. B should see it. Both click Ready. A clicks Launch.
+   Each PC should open one FTL window. Leave the tray launchers running.
+
+LAN / LOCAL
+
+Use a trusted private network. Both choose Home network. A clicks Host a
+game and Copy private invite. B selects A or enters the host address and
+pastes the private invite. Never forward ports to the internet. Both click
+Ready and A clicks Launch. Two windows is also available on one computer.
+
+IN GAME
+
+* Both players need beta.10. Wait for CO-OP: connected.
+* Both open the hangar. Try different FTL difficulty settings, then different
+  Advanced Edition (AE) settings. Start should be blocked in each case.
+  Check that both screens show the two selections. Match both settings.
+  A starts first. Once A is on the ship, start on B.
+* For Continue, both load the same checkpoint. If the run settings differ,
+  verify the games stay paused and unlinked. Restore matching saves.
+* Check CO-OP: linked, starting scrap and map. Try pausing from either PC.
+  Vote for different beacons, then agree. Both ships should jump together.
+* Try different window sizes. Click a beacon to vote.
+  Try withdrawing before both votes lock. Once locked, finish that jump.
+  If CONFIRM appears, click the same marked destination on that PC. Check both
+  maps after the jump. Repeat with the sector exit and with WAIT when available.
+* After combat, vote for a beacon on the right side of the map. Both ships
+  should jump once. Check that no support strike was spent on the map.
+* If you kill the last Rebel on the Flagship, the AI keeps fighting. Check
+  that both players get CO-OP WIN when the final hull is destroyed.
+
+* With intruders on the other ship, put two people in a powered teleporter.
+  Expand ALLY and click SEND CREW. Drag around both helpers and right-click
+  a room. Left-click one helper, then right-click a different room. Confirm
+  positions and actions on both PCs, then try CALL BACK.
+* Test final crew loss and lethal hull damage separately on disposable runs.
+  Stay in the game. Jump together to a store, close the shop, and have the
+  active player click REVIVE ALLY. Check both balances and the 7 hull on revival.
+  A powered clone bay should get a chance to restore crew first.
+
+* Compare enemy hull and shields in combat. Check shared scrap after a
+  purchase. At a quiet beacon send one spare fuel and check both counts.
+* Try a paid combat answer, then a free answer followed by a purchase.
+  Verify one charge each. Recall a helper immediately after an injury.
+* At a quiet beacon, wait for SHARED CHECKPOINT SAVED on both screens.
+  The newest saves must match. The notice fades and should not repeat
+  until the next checkpoint. Check the starred row after the run.
+* Save and quit together. Relaunch with the same host and both Continue.
+  Compare beacon, scrap and hull. Try swapping hosts on a throwaway run.
+* In the lobby, page through Saves and find the starred common checkpoint.
+  Confirm Go back together on both PCs, then launch and Continue together.
+  Record any backup warning. Earlier copies and legacy saves stay on disk.
+* On a disposable run, briefly disconnect one PC at a quiet beacon.
+  Wait for CONNECTION LOST, then reconnect. Stay paused until LINK
+  RESTORED appears. Keep both launchers open. If the lobby dropped,
+  rejoin after closing FTL to compare backups.
+  Compare states before manually resuming. Avoid purchases or jumps while
+  disconnected. Avoid changing installations during a checkpoint restore.
+
+If a rewind is interrupted, close both FTL windows and reconnect to the
+same player. Select Retry restore if the restore is still pending.
+Keep before-restore.bak and any before-retry copies until both saves work.
+
+IF SOMETHING BREAKS
+
+Use Bug report or press F9 in both launchers before the next
+launch. Save separate host and guest files. Compare session IDs. Record
+the step, exact message, elapsed time and which PC was hosting. Review
+reports before sharing privately. Keep personal saves and credentials private.
+For startup failures or abnormal exits, use Open local reports in the
+launcher's tray menu. The five latest automatic reports stay on this PC.
+
+MAINTENANCE
+
+Rerun this setup for Repair or Remove. Choose the same edition and folder.
+Settings, saves, changed files and backups may remain after removal. The
+Steam and LAN editions use different co-op profiles. Steam does not import
+old LAN saves. See SECURITY.md and THIRD-PARTY-NOTICES.md in the install folder.

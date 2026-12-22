@@ -1,0 +1,22 @@
+FTL CO-OP  |  LAN AND LOCAL PLAY  |  WINDOWS X64
+
+1. Both players need a licensed Steam installation of FTL. Back up your saves.
+   Extract the entire ZIP. Run FTL Co-op.exe, choose the original FTL folder
+   and an empty destination. Allow the verified dependency downloads or use
+   the local cache as described in SECURITY.md.
+2. Use the same edition and release on both PCs. Enter a nickname. The host
+   chooses Host a game, then Copy private invite. Share it privately with
+   the other player on your trusted home network. Do not forward ports.
+3. The guest selects the host and clicks Join, or enters their address.
+   Enter the private invite. Both choose Ready and the host clicks Launch.
+   On one PC, choose Two windows instead.
+4. Once connected, both open the hangar and match FTL difficulty and
+   Advanced Edition. Host starts first. For a saved run both choose Continue.
+   If the saves differ, close both games and use Go back together in the
+   lobby. The star marks the most recent shared checkpoint.
+5. To jump, vote for the same beacon. If confirmation appears, click the
+   marked destination. If a player loses connection, stay paused until
+   the connection returns and check both ships before resuming.
+6. For help, save both diagnostic reports with F9 in the launcher. Review
+   before sharing. Never include your invite, personal paths or game saves.
+   See SECURITY.md for maintenance and THIRD-PARTY-NOTICES.md for credits.

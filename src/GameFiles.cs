@@ -1,0 +1,421 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.IO.Compression;
+using System.Linq;
+using System.Text;
+using System.Text.RegularExpressions;
+
+namespace FtlCoop
+{
+    /// <summary>Reader/writer for FTL's ftl.dat ("PKG\n" archive, big-endian).</summary>
+    sealed class PkgArchive
+    {
+        sealed class Entry
+        {
+            public string Path;
+            public uint Flags;        // high byte of the path-offset word; non-zero means deflated
+            public long Offset;       // position in the source file, when Data is null
+            public uint Size;
+            public uint UnpackedSize;
+            public byte[] Data;       // replacement contents
+        }
+
+        const uint Magic = 0x504B470A;
+        const int HeaderSize = 16, EntrySize = 20;
+
+        readonly string sourcePath;
+        readonly Dictionary<string, Entry> entries = new Dictionary<string, Entry>(StringComparer.Ordinal);
+
+        public int Count { get { return entries.Count; } }
+
+        public PkgArchive(string path)
+        {
+            sourcePath = path;
+            using (var fs = File.OpenRead(path))
+            {
+                var header = ReadExact(fs, HeaderSize);
+                if (U32(header, 0) != Magic) throw new InvalidDataException("Not a PKG archive: " + path);
+                if (U16(header, 4) != HeaderSize || U16(header, 6) != EntrySize)
+                    throw new InvalidDataException("Unexpected PKG layout in " + path);
+                int count = checked((int)U32(header, 8));
+                var table = ReadExact(fs, checked(count * EntrySize));
+                var paths = ReadExact(fs, checked((int)U32(header, 12)));
+                for (int i = 0; i < count; i++)
+                {
+                    int p = i * EntrySize;
+                    uint where = U32(table, p + 4);
+                    int start = (int)(where & 0xFFFFFF);
+                    int end = Array.IndexOf(paths, (byte)0, start);
+                    var e = new Entry
+                    {
+                        Path = Encoding.UTF8.GetString(paths, start, end - start),
+                        Flags = where >> 24,
+                        Offset = U32(table, p + 8),
+                        Size = U32(table, p + 12),
+                        UnpackedSize = U32(table, p + 16),
+                    };
+                    if (Hash(e.Path) != U32(table, p))
+                        throw new InvalidDataException("Path hash mismatch for " + e.Path);
+                    entries.Add(e.Path, e);
+                }
+            }
+        }
+
+        public bool Contains(string path) { return entries.ContainsKey(path); }
+
+        public byte[] Read(string path)
+        {
+            var e = entries[path];
+            if (e.Data != null) return e.Data;
+            using (var fs = File.OpenRead(sourcePath))
+            {
+                fs.Position = e.Offset;
+                var raw = ReadExact(fs, checked((int)e.Size));
+                if (e.Flags == 0) return raw;
+                // zlib stream: skip the two-byte header, DeflateStream handles the rest
+                using (var inflate = new DeflateStream(new MemoryStream(raw, 2, raw.Length - 2), CompressionMode.Decompress))
+                using (var ms = new MemoryStream())
+                {
+                    inflate.CopyTo(ms);
+                    if (ms.Length != e.UnpackedSize) throw new InvalidDataException("Bad unpacked size for " + path);
+                    return ms.ToArray();
+                }
+            }
+        }
+
+        public void Write(string path, byte[] data)
+        {
+            entries[path] = new Entry { Path = path, Data = data, Size = (uint)data.Length, UnpackedSize = (uint)data.Length };
+        }
+
+        /// <summary>Writes the archive to a new file. The source must not be the destination.</summary>
+        public void Save(string destination)
+        {
+            if (string.Equals(Path.GetFullPath(destination), Path.GetFullPath(sourcePath), StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException("Cannot save an archive over itself");
+
+            // The game looks entries up by binary search on the hash
+            var ordered = entries.Values.OrderBy(e => Hash(e.Path)).ToList();
+            var paths = new MemoryStream();
+            var pathOffsets = new Dictionary<Entry, uint>();
+            foreach (var e in ordered)
+            {
+                pathOffsets[e] = (uint)paths.Length;
+                var b = Encoding.UTF8.GetBytes(e.Path);
+                paths.Write(b, 0, b.Length);
+                paths.WriteByte(0);
+            }
+            if (paths.Length > 0xFFFFFF) throw new InvalidDataException("Too many paths");
+
+            using (var src = File.OpenRead(sourcePath))
+            using (var dst = File.Create(destination))
+            {
+                Put32(dst, Magic);
+                Put16(dst, HeaderSize);
+                Put16(dst, EntrySize);
+                Put32(dst, (uint)ordered.Count);
+                Put32(dst, (uint)paths.Length);
+                long offset = HeaderSize + (long)ordered.Count * EntrySize + paths.Length;
+                foreach (var e in ordered)
+                {
+                    Put32(dst, Hash(e.Path));
+                    Put32(dst, pathOffsets[e] | (e.Flags << 24));
+                    Put32(dst, checked((uint)offset));
+                    Put32(dst, e.Size);
+                    Put32(dst, e.UnpackedSize);
+                    offset += e.Size;
+                }
+                paths.Position = 0;
+                paths.CopyTo(dst);
+                foreach (var e in ordered)
+                {
+                    var data = e.Data;
+                    if (data == null)
+                    {
+                        src.Position = e.Offset;
+                        data = ReadExact(src, checked((int)e.Size));
+                    }
+                    dst.Write(data, 0, data.Length);
+                }
+            }
+        }
+
+        static uint Hash(string path)
+        {
+            uint h = 0;
+            foreach (byte b in Encoding.UTF8.GetBytes(path.ToLowerInvariant()))
+                h = ((h << 27) | (h >> 5)) ^ b;
+            return h;
+        }
+
+        static byte[] ReadExact(Stream s, int n)
+        {
+            var b = new byte[n];
+            for (int got = 0; got < n;)
+            {
+                int r = s.Read(b, got, n - got);
+                if (r <= 0) throw new EndOfStreamException();
+                got += r;
+            }
+            return b;
+        }
+
+        static uint U32(byte[] b, int p) { return (uint)(b[p] << 24 | b[p + 1] << 16 | b[p + 2] << 8 | b[p + 3]); }
+        static int U16(byte[] b, int p) { return b[p] << 8 | b[p + 1]; }
+        static void Put32(Stream s, uint v) { s.WriteByte((byte)(v >> 24)); s.WriteByte((byte)(v >> 16)); s.WriteByte((byte)(v >> 8)); s.WriteByte((byte)v); }
+        static void Put16(Stream s, int v) { s.WriteByte((byte)(v >> 8)); s.WriteByte((byte)v); }
+    }
+
+    /// <summary>Applies a BPS binary patch, checking all three CRCs.</summary>
+    static class Bps
+    {
+        /// <summary>True if this file is already what the patch would make.</summary>
+        public static bool IsResult(byte[] patch, byte[] file)
+        {
+            return patch.Length >= 16 && Crc32(file, file.Length) == BitConverter.ToUInt32(patch, patch.Length - 8);
+        }
+
+        public static byte[] Apply(byte[] patch, byte[] source)
+        {
+            if (patch.Length < 16 || Encoding.ASCII.GetString(patch, 0, 4) != "BPS1")
+                throw new InvalidDataException("Not a BPS patch");
+            int end = patch.Length - 12;
+            if (Crc32(patch, patch.Length - 4) != BitConverter.ToUInt32(patch, end + 8))
+                throw new InvalidDataException("The patch file is damaged");
+
+            int p = 4;
+            long sourceSize = Number(patch, ref p), targetSize = Number(patch, ref p), metaSize = Number(patch, ref p);
+            if (source.Length != sourceSize || Crc32(source, source.Length) != BitConverter.ToUInt32(patch, end))
+                throw new InvalidDataException("The patch and FTL version do not match. Verify the installation in Steam.");
+            p = checked(p + (int)metaSize);
+
+            var target = new byte[targetSize];
+            int o = 0, sourceRel = 0, targetRel = 0;
+            while (p < end)
+            {
+                long data = Number(patch, ref p);
+                int length = checked((int)(data >> 2) + 1);
+                switch (data & 3)
+                {
+                    case 0: Buffer.BlockCopy(source, o, target, o, length); o += length; break;
+                    case 1: Buffer.BlockCopy(patch, p, target, o, length); p += length; o += length; break;
+                    case 2:
+                        sourceRel += Signed(Number(patch, ref p));
+                        Buffer.BlockCopy(source, sourceRel, target, o, length);
+                        sourceRel += length; o += length; break;
+                    case 3:
+                        targetRel += Signed(Number(patch, ref p));
+                        while (length-- > 0) target[o++] = target[targetRel++]; // may overlap: copy bytewise
+                        break;
+                }
+            }
+            if (o != target.Length || Crc32(target, target.Length) != BitConverter.ToUInt32(patch, end + 4))
+                throw new InvalidDataException("The patched FTLGame.exe failed its checksum");
+            return target;
+        }
+
+        static int Signed(long v) { return checked((int)((v & 1) != 0 ? -(v >> 1) : v >> 1)); }
+
+        static long Number(byte[] b, ref int p)
+        {
+            long data = 0, shift = 1;
+            while (true)
+            {
+                byte x = b[p++];
+                data += (x & 0x7f) * shift;
+                if ((x & 0x80) != 0) return data;
+                shift <<= 7;
+                data += shift;
+            }
+        }
+
+        public static uint Checksum(byte[] bytes) { return Crc32(bytes, bytes.Length); }
+        static uint[] table;
+        static uint Crc32(byte[] b, int count)
+        {
+            if (table == null)
+                table = Enumerable.Range(0, 256).Select(i =>
+                {
+                    uint c = (uint)i;
+                    for (int k = 0; k < 8; k++) c = (c & 1) != 0 ? 0xEDB88320 ^ (c >> 1) : c >> 1;
+                    return c;
+                }).ToArray();
+            uint crc = 0xFFFFFFFF;
+            for (int i = 0; i < count; i++) crc = table[(crc ^ b[i]) & 0xFF] ^ (crc >> 8);
+            return ~crc;
+        }
+    }
+
+    /// <summary>
+    /// Installs a Slipstream-style .ftl mod. Supports plain files and ".append" files with the two
+    /// patch forms Hyperspace uses (findName/setValue and findLike/selector/removeTag); anything else
+    /// is refused so that a mod is never half-applied.
+    /// </summary>
+    static class ModInstaller
+    {
+        // Latin-1 maps bytes to chars one to one, so UTF-8 text passes through untouched
+        static readonly Encoding Raw = Encoding.GetEncoding(28591);
+        static readonly Regex Comment = new Regex(@"<!--.*?-->", RegexOptions.Singleline);
+        static readonly Regex FindName = new Regex(
+            @"<mod:findName\s+type=""(\w+)""\s+name=""([^""]+)""(?:\s+language=""[^""]*"")?\s*>\s*<mod:setValue>(.*?)</mod:setValue>\s*</mod:findName>", RegexOptions.Singleline);
+        static readonly Regex FindLikeRemove = new Regex(
+            @"<mod:findLike\s+type=""(\w+)""\s*>\s*<mod:selector\s+([^>]*?)/>\s*<mod:removeTag\s*/>\s*</mod:findLike>", RegexOptions.Singleline);
+        static readonly Regex Attribute = new Regex(@"([\w-]+)=""([^""]*)""");
+
+        public static void Install(PkgArchive dat, Stream ftlMod)
+        {
+            using (var zip = new ZipArchive(ftlMod, ZipArchiveMode.Read, true))
+            {
+                var files = zip.Entries.Where(e => Regex.IsMatch(e.FullName, @"^(data|audio|fonts|img)/.*[^/]$")).ToList();
+                // Whole files first, so appends land on the final version
+                foreach (var e in files.Where(e => !e.Name.EndsWith(".append"))) dat.Write(e.FullName, ReadAll(e));
+                foreach (var e in files.Where(e => e.Name.EndsWith(".append")))
+                {
+                    string target = e.FullName.Substring(0, e.FullName.Length - ".append".Length);
+                    if (!dat.Contains(target)) throw new InvalidDataException("Nothing to append to: " + target);
+                    dat.Write(target, Raw.GetBytes(Append(Raw.GetString(dat.Read(target)), Raw.GetString(ReadAll(e)), e.FullName)));
+                }
+            }
+        }
+
+        public static string Append(string text, string mod, string name)
+        {
+            mod = Regex.Replace(mod, @"^(\xEF\xBB\xBF)?\s*(<\?xml.*?\?>)?", "");
+            mod = Comment.Replace(mod, "");
+            mod = Regex.Replace(mod, @"</?FTL>", "");
+
+            mod = FindName.Replace(mod, m =>
+            {
+                var tag = new Regex("(<" + m.Groups[1].Value + @"\b[^>]*\bname=""" + Regex.Escape(m.Groups[2].Value) + @"""[^>]*>)(.*?)(</" + m.Groups[1].Value + ">)", RegexOptions.Singleline);
+                var found = tag.Matches(text);
+                if (found.Count == 0) return ""; // nothing with this name to change
+                var last = found[found.Count - 1]; // Slipstream searches from the end
+                text = text.Substring(0, last.Groups[2].Index) + m.Groups[3].Value + text.Substring(last.Groups[3].Index);
+                return "";
+            });
+            mod = FindLikeRemove.Replace(mod, m =>
+            {
+                var want = Attribute.Matches(m.Groups[2].Value).Cast<Match>().Select(a => a.Value).ToList();
+                var tag = new Regex("<" + m.Groups[1].Value + @"\b([^>]*)>.*?</" + m.Groups[1].Value + ">", RegexOptions.Singleline);
+                text = tag.Replace(text, t => want.All(w => t.Groups[1].Value.Contains(w)) ? "" : t.Value);
+                return "";
+            });
+            if (Regex.IsMatch(mod, @"<mod(-\w+)?:")) throw new NotSupportedException("Unsupported patch tag in " + name);
+
+            int close = text.LastIndexOf("</FTL>", StringComparison.Ordinal);
+            return close < 0 ? text + "\n" + mod + "\n" : text.Substring(0, close) + "\n" + mod + "\n" + text.Substring(close);
+        }
+
+        static byte[] ReadAll(ZipArchiveEntry e)
+        {
+            using (var s = e.Open())
+            using (var ms = new MemoryStream()) { s.CopyTo(ms); return ms.ToArray(); }
+        }
+    }
+
+    /// <summary>What a modded copy is made of, besides the player's own FTL.</summary>
+    sealed class Parts
+    {
+        public byte[] Hyperspace; // the official release, a zip
+        public byte[] Rollback;   // BPS patch from the current Steam version to 1.6.9, which Hyperspace needs
+        public byte[] Script;     // mod/coop.lua
+
+        /// <summary>Raise when Setup.Run starts making copies differently, so installed copies are rebuilt.</summary>
+        const int CopyFormat = 4; // paired sessions and per-install file receipts
+
+        /// <summary>Differs between versions of the mod. Line ends do not count.</summary>
+        public int BuildNumber
+        {
+            get
+            {
+                uint h = 17;
+                foreach (byte b in Script) if (b != 13) h = unchecked(h * 31 + b);
+                h = unchecked(h * 31 + CopyFormat);
+                return (int)(h & 0x7FFFFFFF);
+            }
+        }
+    }
+
+    static class Setup
+    {
+        const string Stamp = "coop-version.txt";
+        /// <summary>Holds the name of the copy's save files, so the launcher can find them.</summary>
+        public const string SaveNameFile = "save-name.txt";
+
+        /// <summary>The build of the copy in this folder; 0 if there is none, or an unfinished one.</summary>
+        public static int Installed(string dir)
+        {
+            int build = 0;
+            string stamp = Path.Combine(dir, Stamp);
+            if (File.Exists(stamp) && File.Exists(Path.Combine(dir, "FTLGame.exe"))) int.TryParse(File.ReadAllText(stamp), out build);
+            return build;
+        }
+
+        /// <summary>Builds modded copies. The original game folder is only read. Each copy has its own save files.</summary>
+        /// <param name="copies">Folder and name of the save files for each copy.</param>
+        public static void Run(string game, Parts parts, IDictionary<string, string> copies, Action<string> say)
+        {
+            foreach (var copy in copies)
+            {
+                InstallGuard.Separate(game, copy.Key);
+                InstallGuard.Validate(copy.Key, copy.Value);
+            }
+            Dependency.Hyperspace.Verify(parts.Hyperspace);
+            Dependency.ForGame(game).Verify(parts.Rollback);
+            say("Reading FTL");
+            var original = File.ReadAllBytes(Path.Combine(game, "FTLGame.exe"));
+            var exe = Bps.IsResult(parts.Rollback, original) ? original : Bps.Apply(parts.Rollback, original);
+            using (var sha = System.Security.Cryptography.SHA256.Create())
+                if (BitConverter.ToString(sha.ComputeHash(exe)).Replace("-", "") != "76DF0AEDDADA8BE9CABEFD917964C9603C1BB5D4C08943362A463050996A746A")
+                    throw new InvalidDataException("The resulting game executable is not the expected FTL 1.6.9.");
+            var dat = new PkgArchive(Path.Combine(game, "ftl.dat"));
+
+            say("Adding Hyperspace");
+            var dlls = new Dictionary<string, byte[]>();
+            using (var zip = new ZipArchive(new MemoryStream(parts.Hyperspace)))
+            {
+                foreach (var e in zip.Entries)
+                {
+                    if (!Regex.IsMatch(e.Name, @"\.(ftl|dll)$")) continue;
+                    var ms = new MemoryStream();
+                    using (var s = e.Open()) s.CopyTo(ms);
+                    if (e.Name.EndsWith(".dll")) dlls[e.Name] = ms.ToArray();
+                    else { ms.Position = 0; ModInstaller.Install(dat, ms); }
+                }
+            }
+            if (!dlls.ContainsKey("Hyperspace.dll")) throw new InvalidDataException("The Hyperspace download is incomplete");
+
+            string config = Encoding.UTF8.GetString(dat.Read("data/hyperspace.xml"));
+            config = ReplaceOnce(config, "\n<scripts/>", "\n<scripts><script>data/coop.lua</script></scripts>");
+            // Co-op runs are seeded so both maps match, and by default Hyperspace keeps no ship unlocks or achievements from seeded runs
+            config = ReplaceOnce(config, "allowUnlocks=\"false\" allowAchievements=\"false\"", "allowUnlocks=\"true\" allowAchievements=\"true\"");
+            dat.Write("data/coop.lua", parts.Script);
+
+            foreach (var copy in copies)
+            {
+                string dir = InstallGuard.Safe(copy.Key) + ".stage-" + Guid.NewGuid().ToString("N");
+                say("Writing " + dir);
+                Directory.CreateDirectory(dir);
+
+                dat.Write("data/hyperspace.xml", Encoding.UTF8.GetBytes(ReplaceOnce(config, "<prefix>hs</prefix>", "<prefix>" + copy.Value + "</prefix>")));
+                dat.Save(Path.Combine(dir, "ftl.dat"));
+                File.WriteAllBytes(Path.Combine(dir, "FTLGame.exe"), exe);
+                foreach (var name in new[] { "bass.dll", "bassmix.dll", "steam_api.dll", "steam_wrapper.dll" })
+                    if (File.Exists(Path.Combine(game, name))) File.Copy(Path.Combine(game, name), Path.Combine(dir, name), true);
+                foreach (var dll in dlls) File.WriteAllBytes(Path.Combine(dir, dll.Key), dll.Value);
+                File.WriteAllText(Path.Combine(dir, SaveNameFile), copy.Value);
+                File.WriteAllText(Path.Combine(dir, Stamp), parts.BuildNumber.ToString());
+                InstallGuard.Publish(dir, InstallGuard.Safe(copy.Key), copy.Value);
+            }
+        }
+
+        static string ReplaceOnce(string text, string from, string to)
+        {
+            int at = text.IndexOf(from, StringComparison.Ordinal);
+            if (at < 0 || text.IndexOf(from, at + 1, StringComparison.Ordinal) >= 0)
+                throw new InvalidDataException("Expected exactly one \"" + from.Trim() + "\" in hyperspace.xml");
+            return text.Substring(0, at) + to + text.Substring(at + from.Length);
+        }
+    }
+}

@@ -1,0 +1,126 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Text;
+using System.Text.RegularExpressions;
+
+namespace FtlCoop
+{
+    // A matching older row in the backup list doesn't confirm the new save.
+    sealed class CheckpointNotice
+    {
+        string last;
+        public CheckpointNotice(string initial) { last = initial; }
+        public bool Changed(string local, string peer)
+        {
+            if (string.IsNullOrEmpty(local) || local != peer || local == last) return false;
+            last = local;
+            return true;
+        }
+    }
+
+    static class SessionInfo
+    {
+        // HELLO also carries file manifests. Only display a strictly bounded version and edition.
+        static readonly Regex Prefix = new Regex(@"^[0-9]{1,3}/([0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}-beta\.[0-9]{1,4})/(coop(?:_steam)?)/");
+        public static string Label(string data)
+        {
+            var m = Prefix.Match(data ?? "");
+            return m.Success ? m.Groups[1].Value + (m.Groups[2].Value == "coop" ? " LAN" : " Steam") : "unknown";
+        }
+        public static string Guidance(string local, string peer)
+        {
+            var a = Prefix.Match(local ?? "");
+            var b = Prefix.Match(peer ?? "");
+            if (!a.Success || !b.Success) return "Install the same version and edition on both PCs.";
+            if (a.Groups[2].Value != b.Groups[2].Value) return "Choose the same edition on both PCs. Steam and LAN installs use separate saves.";
+            var mine = a.Groups[1].Value;
+            var theirs = b.Groups[1].Value;
+            if (mine == theirs) return "Game files differ. Repair both copies with the same installer and matching FTL files.";
+            var x = new Version(mine.Replace("-beta.", "."));
+            var y = new Version(theirs.Replace("-beta.", "."));
+            return (x < y ? "Your PC" : "Your ally's PC") + " has the older build. Close both launchers and use the same installer.";
+        }
+        public static string Advice(int warning)
+        {
+            switch (warning)
+            {
+                case 1: return "Different beacons. Compare maps and meet at the same beacon.";
+                case 2: return "Scrap differs. Pause and check your last shared save.";
+                case 3: return "Enemy hull differs. Pause and compare ships. Save both F9 reports if it persists.";
+                case 4: return "Match FTL difficulty and Advanced Edition in both hangars.";
+                case 5: return "Saves differ. Close both games and restore a shared save together.";
+                case 6: return "Combat is out of sync. Save both F9 reports and restore a shared save.";
+                case 7: return "Different runs. Start together or restore a shared save.";
+                default: return "";
+            }
+        }
+    }
+
+    enum SessionEnd { PreLaunch, Running, Closed, EarlyExit, GameError, LinkTimeout, StartFailed, PartnerFailed, LocalWindowClosed, Stopped }
+
+    // Only launcher-controlled labels, random session IDs and numeric observations leave this class.
+    // Never copy game logs, exception text, invite codes, account IDs or the contents of a save.
+    sealed class SessionReport
+    {
+        const int Limit = 600;
+        readonly Queue<string> rows = new Queue<string>();
+        readonly Guid session;
+        readonly int build;
+        SessionEnd reason = SessionEnd.Running;
+        int? code;
+        int warnings, maxPing, maxDrops;
+
+        public SessionReport(Guid id, int buildNumber) { session = id; build = buildNumber; }
+        public void Finish(SessionEnd end, int? exitCode) { reason = end; code = exitCode; }
+        public void Sample(int elapsed, bool local, bool steam, bool host, Bridge b, bool backupWarning, bool pending)
+        {
+            if (b.Warning > 0 && b.Warning <= 7) warnings |= 1 << b.Warning;
+            maxPing = Math.Max(maxPing, b.Ping);
+            maxDrops = Math.Max(maxDrops, b.Drops);
+            while (rows.Count >= Limit) rows.Dequeue();
+            rows.Enqueue(string.Join(",", elapsed, local ? "local" : steam ? "Steam" : "LAN", host ? "host" : "guest",
+                b.Connections, b.Drops, b.Ping, b.Jitter, b.SentBytes, b.InRun ? 1 : 0, b.Warning,
+                b.Paired ? 1 : 0, b.Sector, b.Beacon, b.Jump, b.Vote, b.Balance, b.Hull, b.Paused,
+                b.NativeLevel, b.Advanced, backupWarning ? 1 : 0, pending ? 1 : 0));
+        }
+
+        public string[] Lines()
+        {
+            return new[] {
+                "FTL Co-op " + Dependency.Version + " / build " + build + " / protocol " + LobbyLink.Protocol,
+                "Hyperspace 1.23.2 / runtime FTL 1.6.9 / Windows " + Environment.OSVersion.Version,
+                "Session " + session.ToString("N"),
+                "Outcome " + reason + " / exit code " + (code.HasValue ? code.Value.ToString() : "unknown"),
+                "Peak ping (ms) " + maxPing + " / most drops on a link " + maxDrops,
+                "Warnings observed " + (warnings == 0 ? "none" : string.Join(",", Enumerable.Range(1,7).Where(i => (warnings & (1 << i)) != 0))),
+                "Warning 0 none, 1 beacon, 2 balance, 3 enemy hull, 4 settings, 5 checkpoint, 6 enemy conflict, 7 different runs",
+                "FTL difficulty 1 easy, 2 normal, 3 hard. Advanced Edition 1 off, 2 on. Zero means unknown.",
+                "seconds,transport,role,connections,drops,pingMs,jitterMs,sentBytes,inRun,warning,paired,sector,beaconIndex,jump,vote,scrap,enemyHull,paused,difficulty,advanced,backupWarning,restorePending"
+            }.Concat(rows).ToArray();
+        }
+
+        public static string Folder { get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "FTL Co-op", "Diagnostics"); } }
+
+        public bool Archive(string folder)
+        {
+            try
+            {
+                var dir = Directory.CreateDirectory(folder);
+                if ((dir.Attributes & FileAttributes.ReparsePoint) != 0) return false;
+                string path = Path.Combine(folder, "failure-" + Guid.NewGuid().ToString("N") + ".txt");
+                using (var file = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+                using (var writer = new StreamWriter(file, Encoding.UTF8))
+                    foreach (var line in Lines()) writer.WriteLine(line);
+                foreach (var old in dir.GetFiles("failure-*.txt")
+                    .Where(f => Regex.IsMatch(f.Name, @"^failure-[a-f0-9]{32}\.txt$") && (f.Attributes & FileAttributes.ReparsePoint) == 0)
+                    .OrderByDescending(f => f.LastWriteTimeUtc).ThenByDescending(f => f.FullName == path).Skip(5))
+                    old.Delete();
+                return true;
+            }
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is System.Security.SecurityException)
+            { return false; } // a diagnostic must never prevent recovery
+        }
+    }
+}
