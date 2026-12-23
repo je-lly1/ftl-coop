@@ -1,5 +1,8 @@
 # FTL CO-OP!!
 
+[![Latest release including prereleases](https://img.shields.io/github/v/release/je-lly1/ftl-coop?include_prereleases&sort=date&label=latest%20release&color=4685c4)](https://github.com/je-lly1/ftl-coop/releases)
+[![Installer downloads across all releases](https://img.shields.io/github/downloads/je-lly1/ftl-coop/FTL-Coop-Setup.exe?displayAssetName=false&label=installer%20downloads&color=25816f)](https://github.com/je-lly1/ftl-coop/releases)
+
 **2 players · Advanced Edition supported · Steam friends or LAN · Windows x64**
 
 Heya! Ever since I started playing FTL, I’ve wondered what it’d be like to play a co-op run with a friend. So I built (okay, vibeslopped) this mod for exactly two players. Balance is still a bit muddy, so I’d love to hear your ideas!
