@@ -52,13 +52,40 @@ namespace FtlCoop
                     .Select(x => x+"|"+BitConverter.ToString(sha.ComputeHash(File.ReadAllBytes(Path.Combine(folder,x))))));
         }
 
-        static void CheckLayout(Launcher f, Rectangle area, string name)
+        [System.Runtime.InteropServices.DllImport("user32.dll")]
+        static extern IntPtr SendMessage(IntPtr window, int message, IntPtr wParam, IntPtr lParam);
+
+        static void CheckResize(Launcher f)
         {
-            Call(f,"ApplyZoom",area);
+            Require(f.FormBorderStyle==FormBorderStyle.Sizable && f.MaximizeBox,"Fixed border");
+            int corner=((f.Bottom-2)<<16) | ((f.Right-2)&65535);
+            Require(SendMessage(f.Handle,0x84,IntPtr.Zero,(IntPtr)corner).ToInt32()==17,"Bottom right resize grip");
+            var ready=Ready(f);
+            foreach(var size in new[]{new Size(1100,720),new Size(1200,550),new Size(800,450)})
+            {
+                f.ClientSize=size;
+                Call(f,"OnResizeEnd",EventArgs.Empty);
+                Require(f.ClientSize==size && Ready(f)==ready && ready.Enabled,"Lost manual size or lobby");
+                CheckPage(f);
+            }
+        }
+
+        static void CheckPage(Launcher f)
+        {
             var page=Page(f);
-            Require(area.Contains(f.Bounds) && page.Size == f.ClientSize, "Frame outside work area");
+            Require(f.ClientRectangle.Contains(page.Bounds) && Math.Abs(page.Width*9-page.Height*16)<=8,"Page stretched");
+            Require(Math.Abs(page.Left*2+page.Width-f.ClientSize.Width)<=1 &&
+                Math.Abs(page.Top*2+page.Height-f.ClientSize.Height)<=1,"Page off center");
             Require(page.Items.All(x => page.ClientRectangle.Contains(x.Bounds)), "Clipped drawing");
             Require(page.Controls.Cast<Control>().All(c => page.ClientRectangle.Contains(c.Bounds)), "Clipped control");
+        }
+
+        static void CheckLayout(Launcher f, Rectangle area, string name)
+        {
+            Call(f,"FitToArea",area);
+            var page=Page(f);
+            Require(area.Contains(f.Bounds) && page.Size == f.ClientSize, "Frame outside work area");
+            CheckPage(f);
             using (var image=new Bitmap(page.Width,page.Height))
             {
                 page.DrawToBitmap(image,page.ClientRectangle);
@@ -106,6 +133,7 @@ namespace FtlCoop
                     CheckLayout(host,new Rectangle(-1920,0,1920,1040),match?"equivalent":"blocked");
                     CheckLayout(host,new Rectangle(0,0,2560,1400),match?"large":"warning");
                     Require(Ready(host).Enabled==match,"Lost lobby state while moving");
+                    if(match) CheckResize(guest);
                 }
                 Console.WriteLine(result+" Ready="+match);
             }
@@ -126,13 +154,11 @@ namespace FtlCoop
             using(var guest=Create("guest"))
             {
                 CheckLayout(host,new Rectangle(0,0,2560,1400),"install");
-                Call(host,"ChangeZoom",1);
-                Call(host,"ChangeZoom",0);
                 CheckLayout(host,new Rectangle(0,0,1366,728),"small");
                 foreach(var dpi in new[]{1f,1.25f,1.5f,2f})
                 foreach(var area in new[]{new Rectangle(0,0,2560,1400),new Rectangle(-1920,0,1920,1040)})
                 {
-                    var factor=Launcher.FitZoom(area,dpi,0);
+                    var factor=Launcher.OpeningScale(area,dpi);
                     Require(factor>=1.25f && factor*960<=area.Width-32 && factor*540<=area.Height-64,"Bad automatic size");
                 }
                 CheckLobby(host,guest,"a\n",1,Compatibility.Match,true);

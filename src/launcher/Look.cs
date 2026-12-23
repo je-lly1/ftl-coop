@@ -31,7 +31,8 @@ namespace FtlCoop
         public static float FontScale = 1;
         public static Font Font(float size)
         {
-            size *= FontScale;
+            // Reuse cached fonts across nearby window sizes during a live drag.
+            size = (float)Math.Round(size * FontScale * 4) / 4f;
             Font f;
             if (!fonts.TryGetValue(size, out f)) fonts[size] = f = new Font(Family, size, GraphicsUnit.Point);
             return f;

@@ -29,8 +29,8 @@ namespace FtlCoop
 
         readonly string home;
         readonly float dpi;
-        float scale, preferredZoom;
-        FtlButton zoomLabel;
+        float scale;
+        Size automaticSize;
         readonly List<Action> layout = new List<Action>();
         readonly Parts parts = new Parts { Script = Resource("coop.lua") };
         readonly List<Bridge> bridges = new List<Bridge>();
@@ -123,14 +123,16 @@ namespace FtlCoop
             KeyDown += (s, e) => { if (e.KeyCode == Keys.F1) { e.Handled = true; ShowNotices(); } };
             AutoScaleMode = AutoScaleMode.None;
             using (var g = Graphics.FromHwnd(IntPtr.Zero)) dpi = g.DpiX / 96f;
-            scale = FitZoom(Screen.FromPoint(Cursor.Position).WorkingArea, dpi, 0);
+            FormBorderStyle = FormBorderStyle.Sizable;
+            MaximizeBox = true;
+            MinimumSize = SizeFromClientSize(new Size(800, 450));
+            scale = OpeningScale(Screen.FromPoint(Cursor.Position).WorkingArea, dpi);
             Look.FontScale = scale / dpi;
-            ClientSize = PageSize(scale);
+            ClientSize = automaticSize = PageSize(scale);
+            ClientSizeChanged += (s, e) => LayoutPage();
             Shown += (s, e) => FitWindow();
             ResizeEnd += (s, e) => FitWindow();
             Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
-            FormBorderStyle = FormBorderStyle.FixedSingle;
-            MaximizeBox = false;
             StartPosition = FormStartPosition.CenterScreen;
             Font = Look.Font(10.5f);
             BackColor = Look.Dark;
@@ -229,49 +231,57 @@ namespace FtlCoop
 
         // ------------------------------------------------------------------ building blocks
 
-        // WinForms presents working areas in system-DPI coordinates. Refit when the
-        // window moves, without destroying the lobby, pending invites or edit fields.
-        internal static float FitZoom(Rectangle area, float dpi, float preferred)
+        internal static float OpeningScale(Rectangle area, float dpi)
         {
             float limit = Math.Min((area.Width - 32f) / PageWidth, (area.Height - 64f) / PageHeight);
             float automatic = Math.Max(dpi, Math.Min(2f, (float)Math.Round(limit * 2.8f) / 4f));
-            return Math.Max(0.25f, Math.Min(limit, preferred > 0 ? preferred : automatic));
+            return Math.Max(0.25f, Math.Min(limit, automatic));
         }
 
-        static Size PageSize(float zoom) { return new Size((int)(PageWidth * zoom), (int)(PageHeight * zoom)); }
-
-        void ChangeZoom(int direction)
+        static Size PageSize(float zoom)
         {
-            preferredZoom = direction == 0 ? 0 : Math.Max(1f, Math.Min(4f, scale + direction * 0.125f));
-            FitWindow();
+            return new Size((int)Math.Round(PageWidth * zoom), (int)Math.Round(PageHeight * zoom));
         }
 
         void FitWindow()
         {
             if (WindowState != FormWindowState.Normal || page == null) return;
-            ApplyZoom(Screen.FromControl(this).WorkingArea);
+            FitToArea(Screen.FromControl(this).WorkingArea);
         }
 
-        void ApplyZoom(Rectangle area)
+        void FitToArea(Rectangle area)
         {
+            // Follow monitor size until the player chooses a size by dragging or snapping.
+            if (ClientSize != automaticSize) automaticSize = Size.Empty;
             var center = new Point(Left + Width / 2, Top + Height / 2);
-            float next = FitZoom(area, dpi, preferredZoom);
-            if (next != scale)
-            {
-                SuspendLayout();
-                page.SuspendLayout();
-                page.Zoom = scale = next;
-                Look.FontScale = scale / dpi;
-                Font = Look.Font(10.5f);
-                ClientSize = page.Size = PageSize(scale);
-                foreach (var resize in layout) resize();
-                page.ResumeLayout();
-                ResumeLayout();
-                page.Invalidate(true);
-            }
-            zoomLabel.Text = preferredZoom == 0 ? "Auto" : Math.Round(scale * 100) + "%";
+            if (!automaticSize.IsEmpty)
+                ClientSize = automaticSize = PageSize(OpeningScale(area, dpi));
+            else if (Width > area.Width || Height > area.Height)
+                Size = new Size(Math.Min(Width, area.Width), Math.Min(Height, area.Height));
             Location = new Point(Math.Max(area.Left, Math.Min(area.Right - Width, center.X - Width / 2)),
                 Math.Max(area.Top, Math.Min(area.Bottom - Height, center.Y - Height / 2)));
+        }
+
+        Rectangle PageBounds()
+        {
+            var size = PageSize(scale);
+            return new Rectangle((ClientSize.Width - size.Width) / 2, (ClientSize.Height - size.Height) / 2,
+                size.Width, size.Height);
+        }
+
+        void LayoutPage()
+        {
+            if (page == null || page.IsDisposed || WindowState == FormWindowState.Minimized || ClientSize.IsEmpty) return;
+            // Keep the artwork and controls in the same proportions without rebuilding the lobby.
+            float next = Math.Min((float)ClientSize.Width / PageWidth, (float)ClientSize.Height / PageHeight);
+            if (next <= 0) return;
+            page.SuspendLayout();
+            page.Zoom = scale = next;
+            page.Bounds = PageBounds();
+            Look.FontScale = scale / dpi;
+            foreach (var resize in layout) resize();
+            page.ResumeLayout();
+            page.Invalidate(true);
         }
 
         Rectangle Place(int x, int y, int w, int h)
@@ -297,18 +307,12 @@ namespace FtlCoop
             if (finder != null) { finder.Close(); finder = null; }
             refresh = null;
             layout.Clear();
-            page = new Stage { Size = ClientSize, Backdrop = backdrop, Zoom = scale };
+            page = new Stage { Bounds = PageBounds(), Backdrop = backdrop, Zoom = scale };
             Controls.Add(page);
             // FTL's picture has the big FTL letters in its top right; without it, the launcher writes them
             if (!art) Say("FTL", 636, 30, 272, 130, Look.White, 80, StringAlignment.Center);
             Say("CO-OP", 708, 176, 200, 30, Look.Yellow, 18, StringAlignment.Far);
             DrawItem(new BandItem(), 0, 506, PageWidth, PageHeight - 506);
-            var smaller = Press("-", 20, 14, 32, 26, () => ChangeZoom(-1), 13);
-            zoomLabel = Press(preferredZoom == 0 ? "Auto" : Math.Round(scale * 100) + "%", 55, 14, 68, 26, () => ChangeZoom(0), 10);
-            var larger = Press("+", 126, 14, 32, 26, () => ChangeZoom(1), 13);
-            smaller.AccessibleName = "Zoom out";
-            zoomLabel.AccessibleName = "Reset automatic size";
-            larger.AccessibleName = "Zoom in";
             status = Say("", 16, 512, 390, 24, Look.White, 10);
             hint = null;
             ResumeLayout();
