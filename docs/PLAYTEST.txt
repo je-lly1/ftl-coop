@@ -71,6 +71,14 @@ IN GAME
   active player click REVIVE ALLY. Check both balances and the 7 hull on revival.
   A powered clone bay should get a chance to restore crew first.
 
+* With Veterans on, check that both players see the same Veteran even
+  when one reads an event longer. The next fight must be ordinary.
+  The chance is 20% per eligible fight with a 25% scrap bonus.
+* Move the guest cursor during a jump vote. A brief interruption should
+  retry. If FTL cannot confirm the chosen beacon, click the marked one.
+  Look for [coop] retry jump or [coop] manual jump in the game log.
+* Check the compact ally shield stays inside its panel. A disabled ally
+  cannot send support strikes. Escaping targets should lose their label.
 * Compare enemy hull and shields in combat. Check shared scrap after a
   purchase. At a quiet beacon send one spare fuel and check both counts.
 * Try a paid combat answer, then a free answer followed by a purchase.

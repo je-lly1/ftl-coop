@@ -1138,7 +1138,7 @@ namespace FtlCoop
                 levels.Add(Press(Rules.Names[n], 40 + 150 * (n - 1), 84, 140, 30, () => ChooseDifficulty(n, veterans), 11));
             }
             var effect = Say("", 40, 120, 440, 50, Look.Faint, 9.5f);
-            var vet = Add(new FtlCheck { Text = "Veteran enemies: about 1 fight in 5, tougher, 25% more scrap", Font = Look.Font(10) }, 40, 178, 440, 26);
+            var vet = Add(new FtlCheck { Text = "Veterans: 20% when eligible, no streaks, +25% scrap", Font = Look.Font(10) }, 40, 178, 440, 26);
             vet.Click += (s, e) => { if (hosting) ChooseDifficulty(level, vet.Checked); };
 
             Window("SAVES", 20, 236, 480, 260);

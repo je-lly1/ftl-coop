@@ -56,7 +56,8 @@ local T = {sector = 1160, location = 1161, vote = 1162, goNumber = 1163, goTarge
 local CHOICES, CHOICE_SLOTS, CHOICE_WORDS, CHOICE_TEXT_WORDS = 1168, 4, 28, 25
 -- Gifts, and what the enemy does; "target" is 1 for the host, 2 for the guest, 0 for no choice
 local X = {
-    -- Protocol 8. 2055..2058 hold helper health values.
+    -- Protocol 9. 2055..2058 hold helper health values, 2077..2083 the title menu.
+    battle = 2084, strikeTarget = 2085,
     paid = 2063, echo = 2059, origin = 2060, initial = 2061, loaded = 2062,
     revision = 2064, proposed = 2065, accepted = 2066, committed = 2067, generation = 2068,
     episode = 2069, reviveFor = 2070, checkpoint = 2071, proposalId = 2072,
@@ -303,10 +304,11 @@ end
 
 local function startEncounter(seed, enemy)
     local key = encounterKey(seed, enemy)
-    local boost = more.toughen(key, enemy) -- see "Difficulty"; before the hull is read
+    local fight = (hash(state.enemyPlace .. "/fight/" .. state.enemyCount) & 0xFFFFFF) + 1
+    local boost = more.toughen(key, enemy, fight) -- see "Difficulty"; before the hull is read
     local hull = enemy.ship.hullIntegrity
     local e = {
-        key = key, boost = boost, start = hull.first, lastSeen = hull.first, dealt = 0,
+        key = key, fight = fight, boost = boost, start = hull.first, lastSeen = hull.first, dealt = 0,
         shield = 0, shieldCharge = 0, pops = 0, popsSeen = 0, super = 0, superPops = 0, superPopsSeen = 0,
         systems = {}, met = false,
         hits = {hull = 0, systems = {}}, -- by our own shots since the last tick, while the host's game leads
@@ -989,6 +991,7 @@ end
 function syncAttack(e, enemy, partner)
     local role, weapons, peer = int(box[ROLE]), enemyWeapons(enemy), state.peer
     e.engaged = enemy._targetable.hostile and not state.lost
+    if e.engaged then e.wasHostile = true end
     if not partner or not e.engaged or peer.engaged ~= 1 then
         -- Only one of us is still fighting it
         e.target, e.turns = 0, 0
@@ -1088,6 +1091,9 @@ function syncEscape(e, enemy)
 end
 
 function publishEnemy(words, e)
+    if e.wasHostile and not e.closedForJump then
+        words[X.battle] = e.boost and e.boost.vet and e.fight or -e.fight
+    end
     words[X.target], words[X.engaged], words[X.volleys] = e.target, e.engaged and 1 or 0, e.volleys
     words[X.acting] = e.acting and 1 or 0
     words[X.super], words[X.superSeen] = e.super, e.superPopsSeen
@@ -1150,6 +1156,7 @@ local function syncEnemy(seed, enemy)
     syncShields(e, enemy, shared)
     syncSystems(e, enemy, shared)
     if wrecked or enemy.bJumping then
+        e.engaged, e.acting, e.target = false, false, 0
         state.special = {}
         removeStandIns()
     else
@@ -1296,7 +1303,7 @@ local function showShot(shot)
         local sounds = blueprint.effects and blueprint.effects.launchSounds
         if sounds and sounds:size() > 0 then Hyperspace.Sounds:PlaySoundMix(sounds[math.random(0, sounds:size() - 1)], -1, false) end
     end
-    state.ghosts[math.tointeger(p.selfId)] = {number = shot.number, kind = shot.kind, outcome = shot.outcome, byEnemy = byEnemy}
+    state.ghosts[math.tointeger(p.selfId)] = {session = state.shotSession, number = shot.number, kind = shot.kind, outcome = shot.outcome, byEnemy = byEnemy}
 end
 
 local function syncShots(gamePaused)
@@ -1306,7 +1313,9 @@ local function syncShots(gamePaused)
         return
     end
     -- Shots from before we were linked, or from before the other game restarted, are old news
-    if not state.peerShotCount or peer.shotCount < state.peerShotCount then state.peerShotCount = peer.shotCount end
+    if not state.peerShotCount or peer.shotCount < state.peerShotCount or state.shotSession ~= peer.session then
+        state.peerShotCount, state.shotSession, state.waiting = peer.shotCount, peer.session, {}
+    end
     local visible = state.enemyPresent and peer.encounter == state.encounter.key
     for number = math.max(state.peerShotCount, peer.shotCount - SHOT_SLOTS) + 1, peer.shotCount do
         local shot = decodeShot(peer.words, SHOTS + number % SHOT_SLOTS * SHOT_WORDS)
@@ -1321,7 +1330,9 @@ local function syncShots(gamePaused)
         local at = SHOTS + shot.number % SHOT_SLOTS * SHOT_WORDS
         if peer.words[at] == shot.number then shot.outcome = peer.words[at + OUTCOME_AT] end
     end
-    for _, ghost in pairs(state.ghosts) do update(ghost) end
+    for _, ghost in pairs(state.ghosts) do
+        if ghost.session == peer.session then update(ghost) end
+    end
     for _, shot in ipairs(state.waiting) do update(shot) end
 
     if gamePaused then return end
@@ -1819,8 +1830,8 @@ local function drawShip()
     local image, bubble, header, side = ship.image, ship.ellipse, small and 0 or 24, small and 110 or 0
     local x1, y1 = math.min(image.x, bubble.x - bubble.w), math.min(image.y, bubble.y - bubble.h)
     local x2, y2 = math.max(image.x + image.w, bubble.x + bubble.w), math.max(image.y + image.h, bubble.y + bubble.h)
-    if small or narrow then x1, y1, x2, y2 = image.x, image.y, image.x + image.w, image.y + image.h end
-    local scale = math.min((width - side - 8) / (x2 - x1), (height - header - 4) / (y2 - y1), 1)
+    -- Reserve the whole shield ellipse even when down so the crew hit boxes stay put.
+    local scale = math.min((width - side - 8) / (x2 - x1), (height - header - 8) / (y2 - y1), 1)
     surface.GL_PushMatrix()
     surface.GL_Translate(left + side + (width - side) / 2, top + header + (height - header) / 2, 0)
     surface.GL_Scale(scale, scale, 1)
@@ -2089,7 +2100,9 @@ end
 end
 
 local function drawTarget()
-    if not state.linked or not state.enemyPresent or state.encounter.target == 0 or Hyperspace.App.gui.menu_pause then return end
+    local gui, e = Hyperspace.App.gui, state.encounter
+    if not state.linked or not state.enemyPresent or not e or not e.engaged or e.target == 0
+        or gui.menu_pause or gui.event_pause or gui.choiceBox.bOpen then return end
     -- Below "Relationship" in the enemy's window, which is elsewhere for the flagship
     local boss = Hyperspace.ships.enemy and Hyperspace.ships.enemy.myBlueprint.blueprintName:find("^BOSS")
     local text, rgb = "Targeting: You", ui.RED
@@ -2158,7 +2171,7 @@ local function publish(inRun, seed)
         words[T.sectorAt] = state.sector.at or -1
         words[X.strength] = more.strength(Hyperspace.ships.player)
         words[X.waitable] = more.canWait() and 1 or 0
-        words[X.strike] = state.strikeCount
+        words[X.strike], words[X.strikeTarget] = state.strikeCount, state.strikeTarget or 0
         words[X.fleetCount] = state.fleetCount
         for slot, shift in pairs(state.fleetSlots) do words[more.FLEET + slot * 2], words[more.FLEET + slot * 2 + 1] = shift.key, shift.amount end
         words[X.session], words[X.giftBase], words[X.giftCount] = state.session, state.giftBase, state.giftCount
@@ -2265,7 +2278,7 @@ end
 -- meets alone stays as it is. Both games change the same enemy the same way when they build it,
 -- so the shared hull and systems still add up. The change is noted in the run's variables, so an
 -- enemy that comes back from a saved game gets its faster weapons and shields back.
--- With veteran enemies on, about one shared fight in five has a stronger enemy that pays more.
+-- With veteran enemies on, about one eligible shared fight in five has a stronger enemy that pays more.
 ---------------------------------------------------------------------------------------
 more.SETTINGS = 2103 -- written by the bridge: level | veterans << 4 | 0x100
 more.RULES, more.FTL_LEVEL = 2026, 2027 -- in a frame: the host's settings, and the sender's FTL difficulty + 1
@@ -2384,8 +2397,34 @@ function more.addBoarder(enemy)
     end
 end
 
+-- Only a real hostile encounter consumes the cooldown. A late arrival
+-- seeing its partner's report for the same fight must still roll identically.
+function more.noteBattle()
+    local r,e,p=state.run,state.encounter,state.peer
+    local vars=Hyperspace.playerVariables
+    local function record(tag)
+        local lock=math.tointeger(vars.coop_vet_lock) or 0
+        if tag>0 then
+            vars.coop_vet_lock=tag
+        elseif lock>0 and lock~=-tag then
+            -- Remember WHICH fight used the cooldown. If the partner is
+            -- still reading the event, their copy must skip this fight too.
+            vars.coop_vet_lock=tag
+        end
+    end
+    if e and e.wasHostile and not e.noted and not e.closedForJump then
+        e.noted=true
+        record(e.boost and e.boost.vet and e.fight or -e.fight)
+    end
+    if state.linked and p.battle~=0 and math.abs(p.battle)<=0x1000000 and r.lastBattle~=p.battle
+        and together() and not state.travel then
+        r.lastBattle=p.battle
+        record(p.battle)
+    end
+end
+
 -- Called as an encounter starts, before its hull is read. Returns what was done, or nil.
-function more.toughen(key, enemy)
+function more.toughen(key, enemy, fight)
     local fresh, vars = state.fresh, Hyperspace.playerVariables
     state.fresh = false
     local level, boss = more.level(), enemy.myBlueprint.blueprintName:find("BOSS") ~= nil
@@ -2418,7 +2457,9 @@ function more.toughen(key, enemy)
     if not boss and level.boarder then local ok, err = pcall(more.addBoarder, enemy); if not ok then log("[coop] no extra boarder: " .. tostring(err)) end end
 
     local vet
-    if state.rules & 0x10 ~= 0 and not boss and key % more.VETERAN_ONE_IN == 0 then
+    local lock = math.tointeger(vars.coop_vet_lock) or 0
+    local blocked = lock > 0 and lock ~= fight or lock == -fight
+    if state.rules & 0x10 ~= 0 and not boss and not blocked and key % more.VETERAN_ONE_IN == 0 then
         -- The same pick in both games; what the enemy lacks moves on to the next
         local first = key // more.VETERAN_ONE_IN % 3
         for k = 0, 2 do
@@ -2642,6 +2683,7 @@ local function tick()
             more.syncRules()
             syncScrap(ship)
             syncEnemy(seed, Hyperspace.ships.enemy)
+            more.noteBattle()
             if ((previouslyLinked and not state.linked and state.run.paired) or state.run.mismatch)
                 and not app.world.bLoadingGame and not state.run.interrupted then
                 -- A normal pause survives reconnect. Players can deliberately unpause for solo play.
@@ -2655,7 +2697,7 @@ local function tick()
             if not state.paused then state.run.interrupted = nil end
             more.syncDown(ship)
             syncLost(ship)
-            syncShots(state.pauseShown or state.busy)
+            syncShots(state.pauseShown or state.busy or app.gui.bPaused or app.gui.choiceBox.bOpen)
             syncTravel(app, ship)
             more.checkpoint()
             more.checkSync()
@@ -2692,6 +2734,7 @@ script.on_init(function(newGame)
     state.peerChoices, state.peerChoiceCount, state.newsTime = {}, nil, 0
     state.decided, state.answer, state.graceFor, state.graceTime = 0, 0, 0, 0
     state.session, state.gifts, state.giftCount, state.giftBase = newSeed(), {}, 0, 0
+    state.shotSession, state.peerShotCount, state.shots, state.shotCount = nil, nil, {}, 0
     local v = Hyperspace.playerVariables
     state.giftFrom, state.giftSeen, state.giftAsked = nil, math.tointeger(v.coop_received) or 0, nil
     state.giftCount, state.giftBase = math.tointeger(v.coop_sent) or 0, math.tointeger(v.coop_ack) or 0
@@ -2707,6 +2750,7 @@ script.on_init(function(newGame)
     state.fleetCount, state.fleetSlots, state.fleetOwn, state.fleetTaken, state.fleetFrom, state.fleetSeen = 0, {}, {}, {}, nil, 0
     state.fleetTexts = {}
     state.strikeCount, state.strikeSeen, state.strikeFrom, state.strikeCharge = 0, 0, nil, more.STRIKE_TIME
+    state.strikeTarget = nil
     state.special, state.beforeHit, state.led, state.spared = {}, nil, false, false
     state.lent, state.lentHere, state.lentHereIds, state.lentBack, state.lendSpecial, state.lendDrag = {}, {}, {}, {}, {}, nil
     state.statTrack, state.won, state.allyStats = {alive = {}}, false, nil
@@ -2718,6 +2762,7 @@ end)
 
 script.on_internal_event(events.JUMP_LEAVE, function(ship)
     if ship.iShipId == 0 then
+        if state.encounter then state.encounter.closedForJump = true end
         -- Only enemies met after a jump made together are made tougher, see "Difficulty"
         state.joint, state.fresh, state.storeBeacon = state.travel ~= nil, false, false
         if state.travel then
@@ -2811,7 +2856,7 @@ end
 ---------------------------------------------------------------------------------------
 more.STRIKE_WEAPON, more.STRIKE_TIME = "MISSILES_3", 60 -- seconds of play
 function more.canStrike()
-    if not state.linked or state.lost or not together() or not state.peer.enemyPresent or state.peer.engaged ~= 1 then return false end
+    if state.down or state.travel or not state.linked or state.lost or not together() or not state.peer.enemyPresent or state.peer.engaged ~= 1 then return false end
     if Hyperspace.App.world.starMap.bOpen or Hyperspace.App.gui.menu_pause or Hyperspace.App.gui.event_pause then return false end
     local enemy = Hyperspace.ships.enemy
     return not (enemy and enemy._targetable.hostile and not enemy.bDestroyed) -- not while we fight too
@@ -2832,7 +2877,11 @@ function more.syncStrike(gui)
     if (peer.strike or 0) <= state.strikeSeen then return end
     state.strikeSeen = peer.strike
     local enemy = Hyperspace.ships.enemy
-    if not (enemy and enemy._targetable.hostile and not enemy.bDestroyed) then return end
+    -- A delayed request belongs only to the original fight. Consume stale requests once.
+    local e = state.encounter
+    if not e or e.closedForJump or peer.strikeTarget ~= e.key or not e.engaged or not state.enemyPresent then return end
+    if not (enemy and enemy._targetable.hostile and not enemy.bDestroyed and not enemy.bJumping) then return end
+    if not together() or state.travel or more.peerDown() or (peer.enemyPresent and peer.engaged == 1) or state.lost then return end
     local blueprint = Hyperspace.Blueprints:GetWeaponBlueprint(more.STRIKE_WEAPON)
     local rooms = enemy.ship.vRoomList:size()
     if not blueprint or rooms < 1 then return end
@@ -2856,6 +2905,7 @@ function more.clickStrike(x, y)
     local bx, by, w, h = more.strikeRect()
     if x < bx or x >= bx + w or y < by or y >= by + h then return false end
     if state.strikeCharge >= more.STRIKE_TIME then
+        state.strikeTarget = state.peer.encounter
         state.strikeCount, state.strikeCharge = state.strikeCount + 1, 0
         more.count("strikes")
         state.news, state.newsTime = "Support strike sent to ALLY", 6

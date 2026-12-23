@@ -827,6 +827,26 @@ do -- independent offsets and scales, and a click elsewhere after voting
     check("no duplicate", a.presses + b.presses, 2)
 end
 
+do -- In two windows the guest can move off the hover while the host commits.
+    for _,phase in ipairs{"move","press"} do
+        local a,b=started()
+        openMaps(a,b); b:beacon(3); a:beacon(3)
+        local interrupted=false
+        for i=1,40 do
+            local number=b.box[CLICK]
+            if not interrupted and (phase=="move" and number<0 or phase=="press" and number>0) then
+                b.dx=120; interrupted=true
+            end
+            a:tick(); b:tick(); carry(a,b); carry(b,a)
+            b.dx=0
+        end
+        check("guest interruption "..phase,interrupted,true)
+        check("guest auto retry "..phase,b:at(),3)
+        check("guest jumps once "..phase,b.jumps,1)
+        check("host jumps once "..phase,a.jumps,1)
+    end
+end
+
 do -- resizing puts the old cursor right on the wrong beacon
     local a, b = started()
     openMaps(a, b); a:beacon(3); a.dx = 120; b:beacon(3); travel(a, b)
@@ -1602,6 +1622,100 @@ do -- Hard from sector 5: a shield layer more, one more boarder
     check("their kind", a.ships.enemy.crew[4].species, "human")
 end
 
+do -- Support cannot be sent by a disabled ship or delivered to a replacement enemy.
+    for _, reason in ipairs{"disabled", "escaping", "replaced"} do
+        local a,b = started()
+        b:spawn("PIRATE",12); settle(a,b)
+        if reason == "disabled" then
+            a.ships.player.ship.hullIntegrity.first = 0
+            settle(a,b)
+            check("ship disabled",a.env.FtlCoop.state.down,true)
+            check("no strike button",a.texts["SUPPORT STRIKE"],nil)
+        end
+        local m = a.env.FtlCoop.more
+        local x,y = m.strikeRect()
+        m.clickStrike(x+5,y+5)
+        check("outgoing strike "..reason,a.env.FtlCoop.state.strikeCount,reason=="disabled" and 0 or 1)
+        if reason == "escaping" then b.ships.enemy.bJumping = true end
+        if reason == "replaced" then b:spawn("PIRATE",12) end
+        settle(a,b)
+        check("no stray strike "..reason,#b.shown,0)
+        if reason == "escaping" then check("no offer after escape",m.canStrike(),false) end
+    end
+end
+
+do -- Compact ally panel, target label and visual projectiles.
+    local a,b = started()
+    a:spawn("PIRATE",12); b:spawn("PIRATE",12); settle(a,b)
+    local s = a.env.FtlCoop.state
+    local m,r = s.viewMap,s.peer.ship.ellipse
+    local top,bottom = m.y+(r.y-r.h-m.cy)*m.scale,m.y+(r.y+r.h-m.cy)*m.scale
+    check("ally shield stays inside compact panel",top>=594 and bottom<=712,true)
+    check("target during combat",anyText(a,"Targeting: "),true)
+    a:dialog("Stop","Continue"); settle(a,b)
+    check("no target over a choice",anyText(a,"Targeting: "),false)
+    a:dialog(nil); settle(a,b)
+    a.ships.enemy.bJumping = true; settle(a,b)
+    check("no target during escape",anyText(a,"Targeting: "),false)
+end
+
+do -- A new peer session can have a larger shot counter than the old one.
+    local a,b = started()
+    a:spawn("PIRATE",12); b:spawn("PIRATE",12); settle(a,b)
+    local s = b.env.FtlCoop.state
+    b.app.gui.bPaused = true
+    a:fire(LASER,33,44); settle(a,b)
+    check("queued while paused",#s.waiting,1)
+    -- Simulate the last recorded session being different even though we
+    -- never observed a disconnected tick.
+    s.shotSession = s.peer.session + 1
+    a:fire(LASER,35,44); a:tick(); carry(a,b); b:tick()
+    check("old session queue dropped",#s.waiting,0)
+    b.app.gui.bPaused = false; settle(a,b)
+    check("no replay after session change",#b.shown,0)
+    a:fire(LASER,37,44); settle(a,b)
+    check("fresh shot after session change",#b.shown,1)
+end
+
+do -- Force every eligible roll to succeed to isolate the one-fight cooldown.
+    local a,b = pair()
+    a.box[SETTINGS] = 256 | 2 | 16
+    a:start(30,true); b:start(10,true); settle(a,b); arrive(a,b)
+    local function veteran(g)
+        local boost = g.env.FtlCoop.state.encounter.boost
+        return not not (boost and boost.vet)
+    end
+    for _,g in ipairs{a,b} do
+        check("original veteran odds",g.env.FtlCoop.more.VETERAN_ONE_IN,5)
+        g.env.FtlCoop.more.VETERAN_ONE_IN = 1
+    end
+    local function delayed(first,second,expected)
+        first:spawn("PIRATE",12); settle(a,b)
+        check("first player veteran",veteran(first),expected)
+        second:spawn("PIRATE",12); settle(a,b)
+        check("late player veteran",veteran(second),expected)
+    end
+    delayed(a,b,true)
+    a:start(a:scrap(),false); b:start(b:scrap(),false); settle(a,b)
+    arrive(a,b,2)
+    delayed(b,a,false)
+    delayed(a,b,true)
+    delayed(b,a,false)
+end
+
+do -- The shared wallet still includes each player's own reward.
+    local a,b = started()
+    meet(a,b,"PIRATE",12)
+    local before = a:scrap()
+    for _,g in ipairs{a,b} do
+        g.ships.enemy.bDestroyed = true
+        g.ships.player.currentScrap = g:scrap()+20
+    end
+    settle(a,b)
+    check("both rewards preserved",a:scrap()-before,40)
+    check("shared reward balance",a:scrap(),b:scrap())
+end
+
 do -- veterans: the same ones in both games, labelled, and they pay a quarter more
     local a, b = pair(); a.box[SETTINGS] = 256 | 2 | 16
     a:start(30, true); b:start(10, true); settle(a, b); arrive(a, b)
@@ -2118,4 +2232,38 @@ do -- In-game lobby and linked hangar
         check("close clears lobby",menu(b)["CO-OP"],true)
     end
 end
+do -- A one-sided Veteran also protects the ally's next hostile encounter.
+    for first = 1, 2 do
+        local a,b = pair()
+        a.box[SETTINGS] = 256 | 2 | 16
+        a:start(30,true); b:start(10,true); settle(a,b)
+        for _,g in ipairs{a,b} do g.env.FtlCoop.more.VETERAN_ONE_IN = 1 end
+        local p,q = first == 1 and a or b, first == 1 and b or a
+        local function veteran(g)
+            local boost = g.env.FtlCoop.state.encounter.boost
+            return not not (boost and boost.vet)
+        end
+        arrive(a,b,1)
+        p:spawn("PIRATE",12); settle(a,b)
+        check("solo Veteran",veteran(p),true)
+        p.ships.enemy = nil; settle(a,b)
+        arrive(a,b,2)
+        for _,g in ipairs{a,b} do
+            g:spawn("ENGI",12)
+            g.ships.enemy._targetable.hostile = false
+        end
+        settle(a,b)
+        for _,g in ipairs{a,b} do g.ships.enemy = nil end
+        settle(a,b)
+        arrive(a,b,3)
+        q:spawn("PIRATE",12); settle(a,b)
+        p:spawn("PIRATE",12); settle(a,b)
+        check("peaceful encounter kept cooldown",veteran(q),false)
+        check("late arrival kept cooldown",veteran(p),false)
+        meet(a,b,"PIRATE",12)
+        check("host eligible again",veteran(a),true)
+        check("guest eligible again",veteran(b),true)
+    end
+end
+
 print(passed .. " checks passed")

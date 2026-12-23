@@ -285,7 +285,7 @@ local function panel(click)
             "Hull +50%, guns +10%, shields +15%. Flagship +75% hull.",
             "Hull +75%, guns +20%, shields +30%. Flagship x2 hull."})[level]
         if over(305,448,228,35) then
-            hint="About 1 in 5 fights. Tougher enemy, +25% scrap."
+            hint="20% when eligible. No consecutive Veterans. +25% scrap."
         end
     end
     if note=="" then

@@ -6,6 +6,10 @@
 - Default to direct Steam installation on clean systems. Detect existing installs and offer Update or Uninstall. Back up saves and profiles before changing a direct install.
 - Explain lobby mismatches, compare unpacked game data when archives differ and rebuild separate game copies on Repair.
 - Resize the desktop helper by dragging an edge or corner. Use the tray for diagnostics.
+- Retry an interrupted jump after checking the selected beacon again. Log the reason for retries and manual confirmation.
+- Block support strikes from disabled ships and discard late requests when the target escapes or the fight changes.
+- Keep ally shields inside the compact panel, hide targeting labels during events and escapes, and skip old projectile visuals after reconnecting.
+- Leave one ordinary fight after a Veteran. Eligible fights keep their 20% chance. Difficulty bonuses and shared scrap payouts are unchanged.
 
 ## 0.6.0-beta.10 - connection and recovery feedback
 

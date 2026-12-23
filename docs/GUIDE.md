@@ -40,6 +40,8 @@ Only one edition fits in the Steam folder. Use separate folders for additional c
 
 The host picks the co-op level in the lobby. Both players must also choose matching FTL difficulty and Advanced Edition settings in the hangar. See the [difficulty table](../README.md#co-op-difficulty) for the bonuses and optional veteran encounters.
 
+In beta.11, **Veterans** gives eligible shared fights a 20% chance of a tougher enemy worth 25% more scrap. After either player fights a Veteran, the next hostile encounter is ordinary. Empty beacons and peaceful events leave the cooldown in place.
+
 Co-op bonuses apply to enemies you meet after jumping together. Solo fights use normal FTL rules. The launcher remembers the host's choice and uses it in **Two windows** mode too. When using the script, choose a level from 1 to 3 with `scripts/play-local.ps1 -Level 2` and add `-Veterans` for veteran enemies.
 
 ## Saves and recovery

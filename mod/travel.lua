@@ -108,9 +108,22 @@ function more.overDestination(map, target, x, y)
     return place and map.potentialLoc == map.locations[target - 1] and near(x, y, place, BEACON_SIZE)
 end
 
-function more.confirmByHand(travel)
+function more.confirmByHand(travel,reason)
+    if not travel.manual then
+        log("[coop] manual jump "..travel.number.." role "..box[ROLE].." target "..travel.target
+            .." attempts "..travel.tries.." reason "..(reason or "unknown"))
+    end
     box[CLICK] = 0
     travel.manual, travel.wait, travel.hovered = true, 480, nil
+end
+
+-- A cursor movement or a late FTL hover update can invalidate either step.
+-- Discard that request. A fresh move still needs both native checks.
+local function retryHover(t,reason)
+    box[CLICK],t.hovered = 0,nil
+    if t.manual or t.tries>=TRIES then more.confirmByHand(t,reason); return end
+    t.wait = 5
+    log("[coop] retry jump "..t.number.." role "..box[ROLE].." reason "..reason)
 end
 
 local function syncTravel(app, ship)
@@ -153,7 +166,7 @@ local function syncTravel(app, ship)
     local travel = state.travel
     if not travel then return end
     if not state.linked then
-        more.confirmByHand(travel)
+        more.confirmByHand(travel,"link lost")
         return
     end
     if travel.departed then return end
@@ -166,7 +179,7 @@ local function syncTravel(app, ship)
     local sector = travel.target >= SECTOR_VOTE
     if not targetPlace(map, travel.target) or (travel.manual and travel.wait <= 0) then
         state.news, state.newsTime = "Jump pending. Confirm the agreed destination or restore together", 8
-        more.confirmByHand(travel)
+        more.confirmByHand(travel,"destination unavailable")
         return
     end
     if not map.bOpen or map.bChoosingNewSector ~= sector then
@@ -181,13 +194,16 @@ local function syncTravel(app, ship)
     if travel.manual then return end
     if travel.hovered then
         local m = Hyperspace.Mouse.position
-        if not more.overDestination(map, travel.target, m.x, m.y) then more.confirmByHand(travel); return end
+        if not more.overDestination(map, travel.target, m.x, m.y) then retryHover(travel,"hover changed"); return end
         travel.hovered, travel.wait = nil, TRY_TICKS
         box[CLICK] = travel.request
         return
     end
     if travel.wait > 0 then return end
-    if not travel.point or travel.tries >= TRIES then more.confirmByHand(travel); return end
+    if not travel.point or travel.tries >= TRIES then
+        more.confirmByHand(travel,not travel.point and "no vote point" or box[CLICK]>0 and "press timeout" or "hover timeout")
+        return
+    end
 
     -- Only this player's own previously voted pixels can reach the bridge.
     -- Move first. The game must confirm the translated target before a press.
@@ -240,7 +256,7 @@ local function clickMap(x, y, windowX, windowY)
             return box[CLICK] > 0 and near(windowX, windowY, travel.point, 1)
         end
         if travel.departed or not state.linked or not state.ready or gui.choiceBox.bOpen or gui.event_pause then return true end
-        if not more.overDestination(map, travel.target, x, y) then more.confirmByHand(travel); return true end
+        if not more.overDestination(map, travel.target, x, y) then retryHover(travel,"destination changed before press"); return true end
         box[CLICK] = 0
         if travel.target == more.waitVote() then endTravel() end
         return false
