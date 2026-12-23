@@ -4,7 +4,10 @@
 
 Heya! Ever since I started playing FTL, I’ve wondered what it’d be like to play a co-op run with a friend. So I built (okay, vibeslopped) this mod for exactly two players. Balance is still a bit muddy, so I’d love to hear your ideas!
 
-**[Download the Windows installer](https://github.com/je-lly1/ftl-coop/releases/download/v0.6.0-beta.10/FTL-Coop-Setup.exe)** · [SHA-256](https://github.com/je-lly1/ftl-coop/releases/download/v0.6.0-beta.10/FTL-Coop-Setup.exe.sha256) · [Release notes](https://github.com/je-lly1/ftl-coop/releases/tag/v0.6.0-beta.10)
+**[Download the Windows installer](https://github.com/je-lly1/ftl-coop/releases/download/v0.6.0-beta.11/FTL-Coop-Setup.exe)** · [SHA-256](https://github.com/je-lly1/ftl-coop/releases/download/v0.6.0-beta.11/FTL-Coop-Setup.exe.sha256) · [Release notes](https://github.com/je-lly1/ftl-coop/releases/tag/v0.6.0-beta.11)
+
+> [!WARNING]
+> The installer and launchers are unsigned. SmartScreen may show “Windows protected your PC.” A player also reported a Trojan alert on beta.10. We couldn’t confirm which file triggered it. If antivirus flags a file, stop and leave it quarantined. Keep protection enabled and [check the security guide](SECURITY.md#windows-installer).
 
 | Taking down a pirate | Defending your ally | Voting on a beacon |
 | :---: | :---: | :---: |
@@ -39,17 +42,23 @@ The host picks this in the lobby. It’s separate from FTL’s own difficulty. M
 
 Missiles and bombs always charge at their usual speed.
 
-Tick **Veteran enemies** for a tougher opponent in about one in five shared fights. Look for **VETERAN** next to **TARGET**. A veteran gets an extra shield layer, two extra bars of engine power or an upgraded weapon. Beating one pays **25% more scrap**.
+Turn on **Veterans** for a 20% chance of a tougher opponent in eligible shared fights. The fight after a Veteran is always ordinary. Look for **VETERAN** next to **TARGET**. A veteran gets an extra shield layer, two extra bars of engine power or an upgraded weapon. Beating one pays **25% more scrap**.
 
-## How to play the published beta.10
+## How to play beta.11
 
-Building beta.11 from source? See the [in-game lobby and Steam installation guide](docs/GUIDE.md#choose-an-edition).
+1. Both players need FTL on Steam. Close FTL and its co-op helper, run the same installer and choose the same edition. **Update** keeps an existing installation. New installs default to Steam’s FTL folder. Uncheck direct installation to keep a separate copy.
+2. Click **Open game**, then **CO-OP** on FTL’s main menu. For **Steam**, host and invite your friend while they’re on the co-op title screen. For **LAN**, host and send the private code to your friend so they can select you and join.
+3. The host picks co-op difficulty and Veterans. Both click **Ready**, then the host clicks **Link Games**. If you have matching saves, the host can choose **Continue**.
+4. For a new run, match **FTL difficulty** and **Advanced Edition** in both hangars. The host presses **Start** first.
 
-1. You both need a Steam copy of FTL. Back up your saves, close FTL and run the same unsigned installer on both PCs. Choose the same edition, install to a separate folder and allow the verified downloads.
-2. **Steam friends** — Both choose **Steam**. One clicks **Host on Steam** and the other picks their friend under **Join a game**.<br>
-   **LAN** — Both choose **Home network**. The host clicks **Host a game**, then **Copy private invite**. Send the code privately so your friend can join.
-3. Both click **Ready**. The host clicks **Launch**. Leave the launchers running in the tray.
-4. Wait for `CO-OP: connected`. Match **FTL difficulty** and **Advanced Edition** in both hangars. The host starts first, then the guest. To resume a run, both hit **Continue** from the same checkpoint.
+<details>
+<summary><strong>See the in-game lobby</strong></summary>
+
+[![Both players ready in the FTL Co-op lobby with Hard and Veterans enabled](docs/screenshots/coop-lobby.png)](docs/screenshots/coop-lobby.png)
+
+*Local playtest with a simulated Steam invitation.*
+
+</details>
 
 I’ve played a few campaigns and ironed out a bunch of bugs, but this is still.. well I vibe-coded it so make of that what you will.. my Lua skills are a work in progress, could not mess with hyperspace even if I tried!! heh. If something breaks let me know
 <details>

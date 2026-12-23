@@ -2,9 +2,7 @@
 
 [Back to the README](../README.md) · [Setup](#choose-an-edition) · [Saves and recovery](#saves-and-recovery) · [Shared gameplay](#what-is-shared) · [Developer checks](#developer-checks)
 
-**Published beta.10** uses a separate game copy and the desktop lobby. In that version, choose the same edition, host or join in the launcher, both press **Ready**, then the host clicks **Launch**. Both open the hangar or both choose Continue.
-
-**Local beta.11** opens the lobby inside FTL. Each player needs a licensed Windows Steam copy. Close FTL and the tray helper before running setup. Use the same version and edition on both PCs.
+**Beta.11** opens the lobby inside FTL. Each player needs a licensed Windows Steam copy. Close FTL and the tray helper before running setup. Use the same version and edition on both PCs.
 
 New installs default to **Steam friends** and **Install directly in Steam's FTL folder**. Start with clean Steam 1.6.14 files for the tested configuration. Setup asks before replacing `FTLGame.exe` and `ftl.dat`. It backs up saves and profiles in `%LOCALAPPDATA%\FTL Co-op\Save backups`. After **Uninstall** on a previously clean copy, verify FTL through Steam to restore the original game files.
 
@@ -27,9 +25,9 @@ Only one edition fits in the Steam folder. Use separate folders for additional c
 
 ## Launcher size and lobby checks
 
-**Published beta.10** compares the co-op script, edition, protocol, Hyperspace and the entire installed `ftl.dat` archive. Two equal version labels can still leave Ready disabled. If that happens, compare just the `ftl.dat|` and `Hyperspace.dll|` lines in `game\ftl-coop-files.txt` from both co-op install folders. The lines contain file hashes. Keep invites, personal folders and saves private. Save an F9 report from each launcher while both players are still in the lobby.
+**Older beta.10** compares the co-op script, edition, protocol, Hyperspace and the entire installed `ftl.dat` archive. Two equal version labels can still leave Ready disabled. If that happens, compare just the `ftl.dat|` and `Hyperspace.dll|` lines in `game\ftl-coop-files.txt` from both co-op install folders. The lines contain file hashes. Keep invites, personal folders and saves private. Save an F9 report from each launcher while both players are still in the lobby.
 
-**Changes after beta.10** include a resizable launcher. It opens sized for your monitor. Drag any edge or corner to resize it, or maximize it. A lobby mismatch names the component and F9 includes short local hash prefixes. If only the archive differs, two updated launchers compare all unpacked files. Different packaging and LF versus CRLF in the co-op script are accepted. A real content difference blocks Ready. Verify the original unmodded game in Steam and run the updated **Repair** on both PCs to rebuild the separate game copies. The published beta.10 Repair can reuse an old copy even after Steam fixes files in place.
+**Beta.11** includes a resizable launcher. It opens sized for your monitor. Drag any edge or corner to resize it, or maximize it. A lobby mismatch names the component and F9 includes short local hash prefixes. If only the archive differs, two updated launchers compare all unpacked files. Different packaging and LF versus CRLF in the co-op script are accepted. A real content difference blocks Ready. Verify the original unmodded game in Steam and run the updated **Repair** on both PCs to rebuild the separate game copies. The older beta.10 Repair can reuse an old copy even after Steam fixes files in place.
 
 ## Joining a game
 

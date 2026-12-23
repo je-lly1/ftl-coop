@@ -1,5 +1,11 @@
 # Beta candidate validation
 
+## Public beta.11
+
+- Two windowed FTL copies opened the in-game lobby, changed difficulty and Veterans, joined, readied and reached the hangar. Test pairs included 1920×1080 with 1280×720, 2560×1415 with 1600×900, and 1440×900 with 1366×768. Windows limited the height of the 1440p window. The test used 125% Windows scaling and a guest in 100% DPI compatibility mode. Desktop launcher sizing checks also covered 150% and 200%.
+- The local helpers simulated Steam invite delivery over loopback and isolated test save names. The [lobby screenshot](screenshots/coop-lobby.png) shows this test. Live two-PC Steam testing remains open.
+- Installer checks covered both editions, updates, rollback, removal, an existing Hyperspace installation and simulated Multiverse data. Full Multiverse gameplay remains unverified.
+
 ## Public beta.10
 
 - The simulation passed 8,653 checks, including 137 paired jumps across 60 trials with packet loss. The 19 separate regression probes also passed.
