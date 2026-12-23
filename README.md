@@ -51,7 +51,7 @@ Building beta.11 from source? See the [in-game lobby and Steam installation guid
 3. Both click **Ready**. The host clicks **Launch**. Leave the launchers running in the tray.
 4. Wait for `CO-OP: connected`. Match **FTL difficulty** and **Advanced Edition** in both hangars. The host starts first, then the guest. To resume a run, both hit **Continue** from the same checkpoint.
 
-I’ve played a few campaigns and ironed out a bunch of bugs, but this is still.. well I vibe-coded it so make of that what you will.. my Lua skills are a work in progress, heh. If something breaks let me know and I will get right on it
+I’ve played a few campaigns and ironed out a bunch of bugs, but this is still.. well I vibe-coded it so make of that what you will.. my Lua skills are a work in progress, could not mess with hyperspace even if I tried!! heh. If something breaks let me know
 <details>
 <summary><strong>Build from source</strong></summary>
 
