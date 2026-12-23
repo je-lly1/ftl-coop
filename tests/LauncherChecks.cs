@@ -1,0 +1,144 @@
+using System;
+using System.Drawing;
+using System.IO;
+using System.Linq;
+using System.Net;
+using System.Net.Sockets;
+using System.Reflection;
+using System.Text;
+using System.Threading;
+using System.Windows.Forms;
+
+namespace FtlCoop
+{
+    // Off-screen forms. Connect the normal launcher listeners over loopback.
+    static class LauncherChecks
+    {
+        const BindingFlags Private = BindingFlags.NonPublic | BindingFlags.Instance;
+        static FieldInfo Field(string name) => typeof(Launcher).GetField(name, Private);
+        static object Call(Launcher f, string name, params object[] args) =>
+            typeof(Launcher).GetMethod(name, Private).Invoke(f, args);
+        static void Require(bool ok, string message) { if (!ok) throw new Exception(message); }
+        static Stage Page(Launcher f) => (Stage)Field("page").GetValue(f);
+        static Control Ready(Launcher f) => Page(f).Controls.Cast<Control>().Single(c => c.Text == "Ready");
+
+        static Launcher Create(string name)
+        {
+            var f = (Launcher)Activator.CreateInstance(typeof(Launcher), Private, null, new object[]{new string[0]}, null);
+            ((NotifyIcon)Field("tray").GetValue(f)).Visible = false;
+            ((System.Windows.Forms.Timer)Field("timer").GetValue(f)).Stop();
+            var home = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, name);
+            Field("home").SetValue(f,home);
+            Field("backups").SetValue(f,new Backups(home,"test_" + name));
+            f.ShowInTaskbar = false;
+            f.Opacity = 0;
+            f.Show();
+            return f;
+        }
+
+        static void Archive(Launcher f, string script, byte eventData)
+        {
+            var folder = Path.Combine((string)Field("home").GetValue(f), "game");
+            Directory.CreateDirectory(folder);
+            var empty = Path.Combine(folder, "empty");
+            File.WriteAllBytes(empty,new byte[]{80,75,71,10,0,16,0,20,0,0,0,0,0,0,0,0});
+            var data = new PkgArchive(empty);
+            data.Write("data/coop.lua",Encoding.UTF8.GetBytes(script));
+            data.Write("data/events.xml",new byte[]{eventData});
+            data.Save(Path.Combine(folder,"ftl.dat"));
+            File.WriteAllBytes(Path.Combine(folder,"Hyperspace.dll"),new byte[]{1});
+            using (var sha = System.Security.Cryptography.SHA256.Create())
+                File.WriteAllLines(Path.Combine(folder,"ftl-coop-files.txt"), new[]{"ftl.dat","Hyperspace.dll"}
+                    .Select(x => x+"|"+BitConverter.ToString(sha.ComputeHash(File.ReadAllBytes(Path.Combine(folder,x))))));
+        }
+
+        static void CheckLayout(Launcher f, Rectangle area, string name)
+        {
+            Call(f,"ApplyZoom",area);
+            var page=Page(f);
+            Require(area.Contains(f.Bounds) && page.Size == f.ClientSize, "Frame outside work area");
+            Require(page.Items.All(x => page.ClientRectangle.Contains(x.Bounds)), "Clipped drawing");
+            Require(page.Controls.Cast<Control>().All(c => page.ClientRectangle.Contains(c.Bounds)), "Clipped control");
+            using (var image=new Bitmap(page.Width,page.Height))
+            {
+                page.DrawToBitmap(image,page.ClientRectangle);
+                image.Save(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,name+".png"));
+            }
+            Console.WriteLine(name+" "+page.Size);
+        }
+
+        static void CheckLobby(Launcher host, Launcher guest, string script, byte events, Compatibility result, bool match)
+        {
+            Archive(host,"a\n",1);
+            Archive(guest,script,events);
+            var listener=new TcpListener(IPAddress.Loopback,0);
+            listener.Start();
+            try
+            {
+                var client=new TcpClient("127.0.0.1",((IPEndPoint)listener.LocalEndpoint).Port);
+                var peer=listener.AcceptTcpClient();
+                var forms=new[]{host,guest};
+                foreach(var f in forms)
+                {
+                    Call(f,"ResetAlly");
+                    Field("hosting").SetValue(f,f==host);
+                    Field("link").SetValue(f,Call(f,"Connect",new TcpPeer(f==host?peer:client)));
+                    Call(f,"Hello");
+                    Call(f,"ShowLobby");
+                }
+                for(int i=0;i<500;i++)
+                {
+                    Application.DoEvents();
+                    if(forms.All(f => (Compatibility)Field("comparison").GetValue(f)==result &&
+                        (result!=Compatibility.Archive || Field("allyDigest").GetValue(f)!=null) &&
+                        (!match || Field("partner").GetValue(f)!=null))) break;
+                    Thread.Sleep(10);
+                }
+                foreach(var f in forms)
+                {
+                    Require((Compatibility)Field("comparison").GetValue(f)==result,"HELLO classification");
+                    if(result==Compatibility.Archive) Require(Field("allyDigest").GetValue(f)!=null,"Content message");
+                    Require(Ready(f).Enabled==match,"Unexpected Ready state");
+                    Require((Field("partner").GetValue(f)!=null)==match,"Checkpoint identity");
+                }
+                if(result==Compatibility.Archive)
+                {
+                    CheckLayout(host,new Rectangle(-1920,0,1920,1040),match?"equivalent":"blocked");
+                    CheckLayout(host,new Rectangle(0,0,2560,1400),match?"large":"warning");
+                    Require(Ready(host).Enabled==match,"Lost lobby state while moving");
+                }
+                Console.WriteLine(result+" Ready="+match);
+            }
+            finally
+            {
+                listener.Stop();
+                Call(host,"CloseLobby");
+                Call(guest,"CloseLobby");
+            }
+        }
+
+        [STAThread]
+        static void Main()
+        {
+            Application.EnableVisualStyles();
+            Application.SetCompatibleTextRenderingDefault(false);
+            using(var host=Create("host"))
+            using(var guest=Create("guest"))
+            {
+                CheckLayout(host,new Rectangle(0,0,2560,1400),"install");
+                Call(host,"ChangeZoom",1);
+                Call(host,"ChangeZoom",0);
+                CheckLayout(host,new Rectangle(0,0,1366,728),"small");
+                foreach(var dpi in new[]{1f,1.25f,1.5f,2f})
+                foreach(var area in new[]{new Rectangle(0,0,2560,1400),new Rectangle(-1920,0,1920,1040)})
+                {
+                    var factor=Launcher.FitZoom(area,dpi,0);
+                    Require(factor>=1.25f && factor*960<=area.Width-32 && factor*540<=area.Height-64,"Bad automatic size");
+                }
+                CheckLobby(host,guest,"a\n",1,Compatibility.Match,true);
+                CheckLobby(host,guest,"a\r\n",1,Compatibility.Archive,true);
+                CheckLobby(host,guest,"a\n",2,Compatibility.Archive,false);
+            }
+        }
+    }
+}

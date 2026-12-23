@@ -10,6 +10,8 @@ The Steam edition uses Steam Networking Sockets, a friends-only lobby and a game
 
 Only run FTL-Coop-Setup.exe from a trusted source. Compare its SHA-256 with a value confirmed separately by the host. The installer itself is unsigned. Stop if the digest differs or a security tool blocks the file. Keep protections enabled. Set up both PCs with the same version and edition.
 
+A SmartScreen “Windows protected your PC” warning can appear for an unsigned or unfamiliar download. A named antivirus threat or quarantine is a separate report. Keep protection enabled. Record the exact warning and affected file, then contact the maintainer privately. See [Microsoft's SmartScreen guidance](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/smartscreen-reputation).
+
 Setup uses the local Steam game as input. It asks before downloading missing dependencies and checks their hashes. The combined installer contains both launchers and a pinned Steam runtime. Only the Steam edition installs that runtime.
 
 ## Safe updates
@@ -26,7 +28,7 @@ On rebuild a prior game folder is retained as game.previous-* or game-2.previous
 
 ## Diagnostics
 
-Choose Save diagnostics from the tray or Bug report (F9) in the launcher. Manual reports include the current edition, the other launcher's reported version and edition if available, build compatibility and restore status. The session data covers the current or most recent game in this launcher. Review the text before sharing. The report contains a random session ID, build, platform, role, transport, relative times, warning codes, exit code, network counters, checkpoint status, difficulty, Advanced Edition, beacon, vote, scrap and enemy hull. It excludes raw game logs, player names, Steam IDs, personal files, addresses and invite codes. Keep sensitive reports private.
+Choose Save diagnostics from the tray or Bug report (F9) in the launcher. After beta.10, lobby reports also include the comparison outcome, numeric script builds and the first 12 hexadecimal characters of the local game archive and Hyperspace SHA-256 values. Manual reports include the current edition, the other launcher's reported version and edition if available, build compatibility and restore status. The session data covers the current or most recent game in this launcher. Review the text before sharing. The report contains a random session ID, build, platform, role, transport, relative times, warning codes, exit code, network counters, checkpoint status, difficulty, Advanced Edition, beacon, vote, scrap and enemy hull. It excludes raw game logs, player names, Steam IDs, personal files, addresses and invite codes. Keep sensitive reports private.
 
 Startup failures, nonzero game exits and early or partial exits create local reports under `%LOCALAPPDATA%\FTL Co-op\Diagnostics`. The launcher keeps the five latest automatic reports across editions. Use **Open local reports** in the tray. No report is uploaded automatically. A report can help diagnose a crash but cannot capture every failure, particularly if the launcher itself exits.
 

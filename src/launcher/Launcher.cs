@@ -28,7 +28,10 @@ namespace FtlCoop
         const int PageWidth = 960, PageHeight = 540;
 
         readonly string home;
-        readonly float scale; // display scaling; fonts follow it by themselves
+        readonly float dpi;
+        float scale, preferredZoom;
+        FtlButton zoomLabel;
+        readonly List<Action> layout = new List<Action>();
         readonly Parts parts = new Parts { Script = Resource("coop.lua") };
         readonly List<Bridge> bridges = new List<Bridge>();
         readonly List<Process> games = new List<Process>();
@@ -60,6 +63,9 @@ namespace FtlCoop
         Guid reportId;
         bool awaitingGame;
         string compatible, allyCompatible, lastBackupWarning;
+        Compatibility comparison;
+        string contentDigest, allyDigest;
+        Message waitingCheckpoint;
         SessionReport report;
         bool hosting, meReady, allyReady, allyHello;
         string allyName = "", allyHash = "", hostAddress;
@@ -116,14 +122,12 @@ namespace FtlCoop
             KeyDown += (s, e) => { if (e.KeyCode == Keys.F9) { e.Handled = true; ReportFile(); } };
             KeyDown += (s, e) => { if (e.KeyCode == Keys.F1) { e.Handled = true; ShowNotices(); } };
             AutoScaleMode = AutoScaleMode.None;
-            using (var g = Graphics.FromHwnd(IntPtr.Zero))
-            {
-                float dpi = g.DpiX / 96f;
-                var area = Screen.FromPoint(Cursor.Position).WorkingArea;
-                scale = Math.Min(dpi, Math.Min((area.Width - 32f) / PageWidth, (area.Height - 64f) / PageHeight));
-                Look.FontScale = scale / dpi;
-            }
-            ClientSize = new Size((int)(PageWidth * scale), (int)(PageHeight * scale));
+            using (var g = Graphics.FromHwnd(IntPtr.Zero)) dpi = g.DpiX / 96f;
+            scale = FitZoom(Screen.FromPoint(Cursor.Position).WorkingArea, dpi, 0);
+            Look.FontScale = scale / dpi;
+            ClientSize = PageSize(scale);
+            Shown += (s, e) => FitWindow();
+            ResizeEnd += (s, e) => FitWindow();
             Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
             FormBorderStyle = FormBorderStyle.FixedSingle;
             MaximizeBox = false;
@@ -225,9 +229,65 @@ namespace FtlCoop
 
         // ------------------------------------------------------------------ building blocks
 
+        // WinForms presents working areas in system-DPI coordinates. Refit when the
+        // window moves, without destroying the lobby, pending invites or edit fields.
+        internal static float FitZoom(Rectangle area, float dpi, float preferred)
+        {
+            float limit = Math.Min((area.Width - 32f) / PageWidth, (area.Height - 64f) / PageHeight);
+            float automatic = Math.Max(dpi, Math.Min(2f, (float)Math.Round(limit * 2.8f) / 4f));
+            return Math.Max(0.25f, Math.Min(limit, preferred > 0 ? preferred : automatic));
+        }
+
+        static Size PageSize(float zoom) { return new Size((int)(PageWidth * zoom), (int)(PageHeight * zoom)); }
+
+        void ChangeZoom(int direction)
+        {
+            preferredZoom = direction == 0 ? 0 : Math.Max(1f, Math.Min(4f, scale + direction * 0.125f));
+            FitWindow();
+        }
+
+        void FitWindow()
+        {
+            if (WindowState != FormWindowState.Normal || page == null) return;
+            ApplyZoom(Screen.FromControl(this).WorkingArea);
+        }
+
+        void ApplyZoom(Rectangle area)
+        {
+            var center = new Point(Left + Width / 2, Top + Height / 2);
+            float next = FitZoom(area, dpi, preferredZoom);
+            if (next != scale)
+            {
+                SuspendLayout();
+                page.SuspendLayout();
+                page.Zoom = scale = next;
+                Look.FontScale = scale / dpi;
+                Font = Look.Font(10.5f);
+                ClientSize = page.Size = PageSize(scale);
+                foreach (var resize in layout) resize();
+                page.ResumeLayout();
+                ResumeLayout();
+                page.Invalidate(true);
+            }
+            zoomLabel.Text = preferredZoom == 0 ? "Auto" : Math.Round(scale * 100) + "%";
+            Location = new Point(Math.Max(area.Left, Math.Min(area.Right - Width, center.X - Width / 2)),
+                Math.Max(area.Top, Math.Min(area.Bottom - Height, center.Y - Height / 2)));
+        }
+
         Rectangle Place(int x, int y, int w, int h)
         {
             return new Rectangle((int)(x * scale), (int)(y * scale), (int)(w * scale), (int)(h * scale));
+        }
+
+        T DrawItem<T>(T item, int x, int y, int w, int h, float font = 0) where T : Item
+        {
+            Action resize = () => {
+                item.Bounds = Place(x, y, w, h);
+                if (item is TextItem text) text.Font = Look.Font(font);
+            };
+            layout.Add(resize);
+            resize();
+            return page.Add(item);
         }
 
         void NewPage()
@@ -236,12 +296,19 @@ namespace FtlCoop
             if (page != null) { Controls.Remove(page); page.Dispose(); }
             if (finder != null) { finder.Close(); finder = null; }
             refresh = null;
+            layout.Clear();
             page = new Stage { Size = ClientSize, Backdrop = backdrop, Zoom = scale };
             Controls.Add(page);
             // FTL's picture has the big FTL letters in its top right; without it, the launcher writes them
             if (!art) Say("FTL", 636, 30, 272, 130, Look.White, 80, StringAlignment.Center);
             Say("CO-OP", 708, 176, 200, 30, Look.Yellow, 18, StringAlignment.Far);
-            page.Add(new BandItem { Bounds = Place(0, 506, PageWidth, PageHeight - 506) });
+            DrawItem(new BandItem(), 0, 506, PageWidth, PageHeight - 506);
+            var smaller = Press("-", 20, 14, 32, 26, () => ChangeZoom(-1), 13);
+            zoomLabel = Press(preferredZoom == 0 ? "Auto" : Math.Round(scale * 100) + "%", 55, 14, 68, 26, () => ChangeZoom(0), 10);
+            var larger = Press("+", 126, 14, 32, 26, () => ChangeZoom(1), 13);
+            smaller.AccessibleName = "Zoom out";
+            zoomLabel.AccessibleName = "Reset automatic size";
+            larger.AccessibleName = "Zoom in";
             status = Say("", 16, 512, 390, 24, Look.White, 10);
             hint = null;
             ResumeLayout();
@@ -249,19 +316,25 @@ namespace FtlCoop
 
         WindowItem Window(string title, int x, int y, int w, int h)
         {
-            return page.Add(new WindowItem { Title = title, Bounds = Place(x, y, w, h) });
+            return DrawItem(new WindowItem { Title = title }, x, y, w, h);
         }
 
         TextItem Say(string text, int x, int y, int w, int h, Color color, float size = 10.5f, StringAlignment align = StringAlignment.Near)
         {
-            return page.Add(new TextItem { Text = text, Color = color, Font = Look.Font(size), Align = align, Bounds = Place(x, y, w, h) });
+            return DrawItem(new TextItem { Text = text, Color = color, Align = align }, x, y, w, h, size);
         }
 
         TextItem Say(string text, int x, int y, int w, int h) { return Say(text, x, y, w, h, Look.Faint); }
 
         T Add<T>(T control, int x, int y, int w, int h) where T : Control
         {
-            control.Bounds = Place(x, y, w, h);
+            float size = control.Font.SizeInPoints / Look.FontScale;
+            Action resize = () => {
+                control.Font = Look.Font(size);
+                control.Bounds = Place(x, y, w, h);
+            };
+            layout.Add(resize);
+            resize();
             page.Controls.Add(control);
             return control;
         }
@@ -275,7 +348,7 @@ namespace FtlCoop
 
         TextBox Field(string text, int x, int y, int w, string cue = null)
         {
-            page.Add(new FieldItem { Bounds = Place(x, y, w, 28) });
+            DrawItem(new FieldItem(), x, y, w, 28);
             var box = Add(new TextBox { Text = text, BackColor = Look.Dark, ForeColor = Look.White, BorderStyle = BorderStyle.None, Font = Look.Font(11) }, x + 7, y + 5, w - 14, 20);
             if (cue != null)
             {
@@ -667,8 +740,7 @@ namespace FtlCoop
             }
             var key = invite;
             Join(name, () => LobbyLink.Connect(ip, key), ip.ToString(), 0,
-                "Check your invite and host " + name + ". The host must have pressed Host, and " + Title + " must be allowed in the firewall of the host's PC.\n\n" +
-                "Check that both of you installed the same version.");
+                "Check your invite and host " + name + ". The host must have pressed Host, and " + Title + " must be allowed on the host's private network. The lobby did not connect.");
         }
 
         void JoinSteam(ulong id, string name)
@@ -676,7 +748,7 @@ namespace FtlCoop
             if (!StartSteam()) return;
             Join(name, () => Steam.ConnectAndWait(id, Steam.LobbyPort, 20000), null, id,
                 "No answer from " + name + " over Steam. They must have pressed Host on Steam, and you must be friends on Steam. " +
-                "If they have an older " + Title + " without Steam, give them this version once.");
+                "Both players must select Steam. Refresh the host list and try again.");
         }
 
         void Join(string name, Func<Peer> dial, string address, ulong steamId, string noAnswer)
@@ -772,6 +844,9 @@ namespace FtlCoop
         void ResetAlly()
         {
             allyHello = allyReady = false;
+            comparison = Compatibility.Waiting;
+            waitingCheckpoint = null;
+            contentDigest = allyDigest = allyCompatible = null;
             allyName = allyHash = "";
             allyBuild = 0;
 
@@ -783,8 +858,42 @@ namespace FtlCoop
             allySteam = 0;
         }
 
-        bool SameBuild { get { return allyHello && allyBuild == parts.BuildNumber && compatible != null && allyCompatible == compatible; } }
+        bool SameBuild { get { return allyHello && SessionInfo.Compatible(comparison, contentDigest, allyDigest); } }
+
+        // Only a difference in the archive can take this path. Older clients
+        // ignore CONTENT1 and keep their original exact-file requirement.
+        void CompareArchive()
+        {
+            var connection = link;
+            new Thread(() =>
+            {
+                string digest = "-";
+                try
+                {
+                    digest = new PkgArchive(Path.Combine(GameDir, "ftl.dat")).ContentDigest();
+                }
+                catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException ||
+                    ex is InvalidDataException || ex is ArgumentException || ex is OverflowException) { }
+                OnScreen(() =>
+                {
+                    if (connection != link || comparison != Compatibility.Archive) return;
+                    contentDigest = digest;
+                    link.Send("CONTENT1", digest);
+                    AcceptCheckpoint();
+                    refresh?.Invoke();
+                });
+            }) { IsBackground = true }.Start();
+        }
+
         bool SameProgram { get { return allyHello && allyHash == ownHash; } }
+
+        void AcceptCheckpoint()
+        {
+            if (waitingCheckpoint == null || !SameBuild) return;
+            var message = waitingCheckpoint;
+            waitingCheckpoint = null;
+            RestoreAction(() => RestoreMessage(message));
+        }
 
         void Heard(Message m)
         {
@@ -799,6 +908,16 @@ namespace FtlCoop
                     allyHash = m.Fields.Length > 2 ? m.Fields[2] : "";
 
                     allyName = Clean(m.Rest(4));
+                    comparison = SessionInfo.Compare(compatible, allyCompatible, parts.BuildNumber, allyBuild);
+                    if (comparison == Compatibility.Archive) CompareArchive();
+                    break;
+                case "CONTENT1":
+                    if (comparison == Compatibility.Archive && allyDigest == null && m.Fields.Length == 1 &&
+                        (m.Fields[0] == "-" || Regex.IsMatch(m.Fields[0], @"^[0-9A-F]{64}$")))
+                    {
+                        allyDigest = m.Fields[0];
+                        AcceptCheckpoint();
+                    }
                     break;
                 case "NAME": allyName = Clean(m.Rest(0)); break;
                 case "READY": allyReady = m.Int(0) == 1; break;
@@ -830,7 +949,11 @@ namespace FtlCoop
                     }
                     break;
                 case "RETRY": case "RESOLVED": case "CHECKPOINTS": case "REWIND": case "CANCEL": case "STAGED": case "COMMIT": case "RESTORED":
-                    RestoreAction(() => RestoreMessage(m));
+                    // Both sides send checkpoint identity immediately after HELLO.
+                    // Hold that one message while a slower content comparison finishes.
+                    if (m.Word == "CHECKPOINTS" && comparison == Compatibility.Archive && !SameBuild)
+                        waitingCheckpoint = waitingCheckpoint ?? m;
+                    else RestoreAction(() => RestoreMessage(m));
                     break;
 
                 case "BYE":
@@ -955,11 +1078,25 @@ namespace FtlCoop
                 else
                 {
                     string speed = ping >= 0 ? "Ping " + ping + " ms. " : "";
-                    if (SameProgram && SameBuild) line.Text = speed + "Same version.";
+                    if (SameBuild && comparison == Compatibility.Archive) line.Text = speed + "Game contents match.";
+                    else if (SameProgram && SameBuild) line.Text = speed + "Same version.";
                     else if (!SameBuild)
                     {
                         line.Color = Look.Red;
-                        line.Text = "You: " + SessionInfo.Label(compatible) + "\nAlly: " + SessionInfo.Label(allyCompatible);
+                        switch (comparison)
+                        {
+                            case Compatibility.Archive:
+                                line.Text = contentDigest == null ? "Comparing FTL data..." :
+                                    allyDigest == null ? "Waiting for the other data check" : "FTL data check failed";
+                                break;
+                            case Compatibility.Script: line.Text = "Co-op scripts differ"; break;
+                            case Compatibility.Hyperspace: line.Text = "Hyperspace files differ"; break;
+                            case Compatibility.Protocol: line.Text = "Connection protocols differ"; break;
+                            case Compatibility.Invalid: line.Text = "Installation details unavailable"; break;
+                            default:
+                                line.Text = "You: " + SessionInfo.Label(compatible) + "\nAlly: " + SessionInfo.Label(allyCompatible);
+                                break;
+                        }
                     }
                     else line.Text = speed + "Different launchers, matching game builds.";
                 }
@@ -969,7 +1106,7 @@ namespace FtlCoop
                 ready.Text = meReady ? "Ready!" : "Ready";
                 if (launch != null) launch.Enabled = allyHello && meReady && allyReady && SameBuild && !working && !Restoring;
                 note.Text = !allyHello ? (hosting && !steamMode ? "Copy the invite and send it privately. Allow only private networks through the firewall." : "") :
-                    !SameBuild ? SessionInfo.Guidance(compatible, allyCompatible) :
+                    !SameBuild ? SessionInfo.ActionFor(comparison, compatible, allyCompatible, contentDigest, allyDigest) :
                     Restoring ? "Finish the restore before starting a game." :
                     hosting ? (meReady && allyReady ? "Press LAUNCH to start FTL on both PCs." : "Press READY. When you are both ready, LAUNCH starts FTL on both PCs.") :
                     "Press READY. When you are both ready, the host starts FTL on both PCs.";
@@ -1288,6 +1425,11 @@ namespace FtlCoop
         }
 
         // Numeric counters only. No free-form log lines, player names, identifiers, invites or file paths.
+        static string DigestStatus(string digest)
+        {
+            return digest == null ? "unavailable" : digest == "-" ? "unreadable" : "checked";
+        }
+
         void ReportFile()
         {
             var current = report;
@@ -1299,7 +1441,11 @@ namespace FtlCoop
             var snapshot = new[] {
                 "At export: " + (Steam.Enabled ? "Steam edition" : "LAN edition") +
                 " / ally build " + (allyHello ? SessionInfo.Label(allyCompatible) : "unavailable") +
-                " / compatible " + SameBuild + " / restore pending " + backups.Pending
+                " / compatible " + SameBuild + " / restore pending " + backups.Pending,
+                "Local SHA-256 prefixes " + SessionInfo.Fingerprints(compatible),
+                "Lobby check " + comparison + " / local script " + parts.BuildNumber +
+                " / ally script " + (allyHello ? allyBuild.ToString() : "unavailable") +
+                " / local content " + DigestStatus(contentDigest) + " / ally content " + DigestStatus(allyDigest)
             }.Concat(current.Lines()).ToArray();
             using (var dlg = new SaveFileDialog { Filter = "Diagnostic text|*.txt", FileName = "FTL-Coop-" + reportId.ToString("N") + ".txt" })
             {
@@ -1465,6 +1611,7 @@ namespace FtlCoop
         {
             Show();
             if (WindowState == FormWindowState.Minimized) WindowState = FormWindowState.Normal;
+            FitWindow();
             Activate();
         }
 

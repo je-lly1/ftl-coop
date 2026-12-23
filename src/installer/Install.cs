@@ -262,9 +262,12 @@ namespace FtlCoop
             };
             report("Checking installed game files");
             bool sameSource = Same(Path.Combine(Target, Source), Encoding.UTF8.GetBytes(ftl));
-            bool rebuild = !sameSource || !intact(first, prefix);
+            // Steam verification can change ftl.dat in place. A receipt only proves
+            // that the installed copy is unchanged since the previous installation.
+            bool refreshSource = expected == "Repair" || !sameSource;
+            bool rebuild = refreshSource || !intact(first, prefix);
             string second = Path.Combine(Target, "game-2");
-            bool rebuildSecond = Directory.Exists(second) && (!sameSource || !intact(second, prefix + "_2"));
+            bool rebuildSecond = Directory.Exists(second) && (refreshSource || !intact(second, prefix + "_2"));
             if (rebuild || rebuildSecond)
             {
                 long bytes = (rebuild && rebuildSecond ? 2L : 1L) * 1024 * 1024 * 1024;

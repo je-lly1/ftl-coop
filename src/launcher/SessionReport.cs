@@ -20,6 +20,8 @@ namespace FtlCoop
         }
     }
 
+    enum Compatibility { Waiting, Match, Edition, Release, Protocol, Script, Hyperspace, Archive, Invalid }
+
     static class SessionInfo
     {
         // HELLO also carries file manifests. Only display a strictly bounded version and edition.
@@ -29,6 +31,64 @@ namespace FtlCoop
             var m = Prefix.Match(data ?? "");
             return m.Success ? m.Groups[1].Value + (m.Groups[2].Value == "coop" ? " LAN" : " Steam") : "unknown";
         }
+        static readonly Regex FileField = new Regex(@"^(ftl\.dat|Hyperspace\.dll)\|[0-9A-F]{2}(?:-[0-9A-F]{2}){31}\z");
+        // Short local file fingerprints for comparing two F9 exports. Never
+        // include free-form peer text, paths or the contents of any file.
+        public static string Fingerprints(string data)
+        {
+            var header = Prefix.Match(data ?? "");
+            if (!header.Success) return "unavailable";
+            var fields = data.Substring(header.Length).Split('/');
+            if (fields.Length != 2 || !fields.All(s => FileField.IsMatch(s))) return "unavailable";
+            return string.Join(" / ", fields.Select(s => s.Split('|')).Select(p =>
+                p[0] + " " + p[1].Replace("-", "").Substring(0, 12)));
+        }
+
+        public static Compatibility Compare(string local, string peer, int build, int otherBuild)
+        {
+            var a = Prefix.Match(local ?? "");
+            var b = Prefix.Match(peer ?? "");
+            if (!a.Success || !b.Success) return Compatibility.Invalid;
+            if (a.Groups[2].Value != b.Groups[2].Value) return Compatibility.Edition;
+            if (a.Groups[1].Value != b.Groups[1].Value) return Compatibility.Release;
+            if (a.Value != b.Value) return Compatibility.Protocol;
+            if (build != otherBuild) return Compatibility.Script;
+            var x = local.Substring(a.Length).Split('/');
+            var y = peer.Substring(b.Length).Split('/');
+            if (x.Length != 2 || y.Length != 2 || !x.All(f => FileField.IsMatch(f)) || !y.All(f => FileField.IsMatch(f)))
+                return Compatibility.Invalid;
+            Array.Sort(x, StringComparer.Ordinal);
+            Array.Sort(y, StringComparer.Ordinal);
+            if (x[0][0] != 'H' || x[1][0] != 'f' || y[0][0] != 'H' || y[1][0] != 'f') return Compatibility.Invalid;
+            if (x[0] != y[0]) return Compatibility.Hyperspace;
+            return x[1] == y[1] ? Compatibility.Match : Compatibility.Archive;
+        }
+
+        public static bool Compatible(Compatibility result, string digest, string other)
+        {
+            return result == Compatibility.Match || (result == Compatibility.Archive &&
+                digest != null && digest.Length == 64 && digest == other);
+        }
+
+        public static string ActionFor(Compatibility result, string local, string peer, string digest, string other)
+        {
+            switch (result)
+            {
+                case Compatibility.Protocol:
+                case Compatibility.Script: return "Co-op code differs. Install the same official build on both PCs.";
+                case Compatibility.Hyperspace: return "Hyperspace.dll differs. Run Repair on both PCs using the same installer.";
+                case Compatibility.Archive:
+                    if (digest == null) return "Checking the files inside ftl.dat on this PC...";
+                    if (digest == "-") return "Cannot read this PC's ftl.dat. Run Repair and save an F9 report.";
+                    if (other == "-") return "Your ally could not read ftl.dat. Ask them to run Repair.";
+                    if (other == null) return "Archives differ. Both PCs need the content check. Save F9 reports on both.";
+                    return "FTL data differs. Verify unmodded FTL in Steam, then Repair both co-op copies.";
+                case Compatibility.Invalid: return "Could not verify the game files. Save F9 reports on both PCs.";
+                case Compatibility.Edition: return "Choose the same edition in Setup on both PCs. Changing network mode alone won't switch editions.";
+                default: return Guidance(local, peer);
+            }
+        }
+
         public static string Guidance(string local, string peer)
         {
             var a = Prefix.Match(local ?? "");

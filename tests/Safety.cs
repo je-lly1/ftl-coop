@@ -65,6 +65,48 @@ namespace FtlCoop
             finally { door.Close(); }
         }
 
+        static void CompatibilityChecks(string root)
+        {
+            var empty = Path.Combine(root, "empty.pkg");
+            File.WriteAllBytes(empty, new byte[]{80,75,71,10,0,16,0,20,0,0,0,0,0,0,0,0});
+            var package = new PkgArchive(empty);
+            package.Write("data/events.xml", new byte[]{1});
+            package.Write("data/coop.lua", new byte[]{65,10});
+            var game = Path.Combine(root,"first.pkg");
+            package.Save(game);
+            var first = new PkgArchive(game).ContentDigest();
+            package.Write("data/coop.lua", new byte[]{65,13,10});
+            package.Save(game);
+            var second = new PkgArchive(game).ContentDigest();
+            Check(first == second);
+            package.Write("data/events.xml", new byte[]{2});
+            package.Save(game);
+            var changed = new PkgArchive(game).ContentDigest();
+            Check(first != changed);
+            string header = "8/0.6.0-beta.10/coop_steam/";
+            var ftl = "ftl.dat|" + BitConverter.ToString(new byte[32]);
+            var dll = "Hyperspace.dll|" + BitConverter.ToString(new byte[32]);
+            var local = header + ftl + "/" + dll;
+            Compatibility Compare(string peer, int build = 42) { return SessionInfo.Compare(local, peer, 42, build); }
+            Check(SessionInfo.Fingerprints(local) == "ftl.dat 000000000000 / Hyperspace.dll 000000000000");
+            Check(SessionInfo.Fingerprints(header+"sensitive") == "unavailable");
+            Check(Compare(local) == Compatibility.Match && Compare(header+dll+"/"+ftl) == Compatibility.Match);
+            var archive = Compare(header + ftl.Replace('0','A') + "/" + dll);
+            Check(archive == Compatibility.Archive && SessionInfo.Compatible(archive,first,second));
+            Check(!SessionInfo.Compatible(archive, first,changed) && !SessionInfo.Compatible(archive,null,null));
+            Check(!SessionInfo.Compatible(archive,"-","-"));
+            Check(Compare(header+ftl+"/"+dll.Replace('0','B')) == Compatibility.Hyperspace);
+            Check(Compare(local.Replace("beta.10","beta.9")) == Compatibility.Release);
+            Check(Compare(local.Replace("_steam","")) == Compatibility.Edition);
+            Check(Compare(local.Replace("8/","9/")) == Compatibility.Protocol);
+            Check(Compare(local,43) == Compatibility.Script);
+            Check(Compare(header+dll+"/"+dll) == Compatibility.Invalid && Compare("wrong") == Compatibility.Invalid);
+            foreach (Compatibility result in Enum.GetValues(typeof(Compatibility)))
+                if (result != Compatibility.Match && result != Compatibility.Archive)
+                    Check(!SessionInfo.Compatible(result,first,first));
+            Console.WriteLine("Lobby version, edition, script, DLL, archive contents and rejection checks passed.");
+        }
+
         public static void Main(string[] args)
         {
             Lobby();
@@ -77,6 +119,7 @@ namespace FtlCoop
             string root = Path.Combine(Path.GetTempPath(), "ftl-test-" + Guid.NewGuid().ToString("N"));
             string src = Path.Combine(root, "steam"), target = Path.Combine(root, "game");
             Directory.CreateDirectory(src);
+            CompatibilityChecks(root);
             Reject(() => InstallGuard.Separate(src, root));
             Reject(() => InstallGuard.Separate(src, Path.Combine(src, "nested")));
             Reject(() => InstallGuard.Separate(src, Path.Combine(root, "game", "..", "steam")));

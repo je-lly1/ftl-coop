@@ -2,6 +2,12 @@
 
 The default LAN candidate supports home networks and two windows without a Steamworks runtime. Each player supplies a licensed Steam copy of FTL. The Steam edition includes the verified Valve runtime.
 
+## Signing a future Windows release
+
+The published beta.10 installer is unsigned. To sign a future release, install the Windows SDK signing tools and use a trusted code-signing certificate accessible through the current user's Windows certificate store. Pass both `-SigningThumbprint` and `-TimestampUrl` to `scripts\build-installer.ps1` along with the usual SDK path. Use the certificate thumbprint and your signing provider's RFC 3161 timestamp service. Never commit private keys or certificate passwords.
+
+The build signs and verifies each launcher before embedding its checksum, then signs and verifies Setup before computing the release checksum. It leaves Valve's runtime unchanged. Omitting both options creates the usual unsigned build. Signing identifies the publisher but cannot guarantee that SmartScreen will accept a new file. See [Microsoft's SignTool reference](https://learn.microsoft.com/en-us/windows/win32/seccrypto/signtool).
+
 ## Steam integration
 
 FTL Co-op is an unofficial mod using the Steamworks SDK and FTL App ID 212680. Only the pinned runtime is packaged. Keep the SDK archive and any private correspondence out of the repository.

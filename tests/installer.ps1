@@ -81,6 +81,15 @@ foreach ($steam in $true,$false) {
         if ((Get-FileHash -LiteralPath $exe).Hash -ne $pin) {throw 'Upgrade failed'}
     }
     if ((Invoke-SetupStep $plan State) -ne 'Repair') {throw 'Repair detection failed'}
+    # Model an older, intact copy after Steam fixed the original in the same folder.
+    $archive = "$target\game\ftl.dat"
+    $oldWrite = [datetime]'2001-01-01T00:00:00Z'
+    [IO.File]::SetLastWriteTimeUtc($archive,$oldWrite)
+    if (!$guard::Matches("$target\game",$prefix)) {throw 'Expected a valid prior receipt'}
+    Invoke-SetupStep $plan Apply @($Ftl,$Cache,$deny,'Repair',$report)
+    if ([IO.File]::GetLastWriteTimeUtc($archive) -eq $oldWrite -or
+        [IO.File]::ReadAllText("$target\game\settings.ini") -ne 'settings' -or
+        !$guard::Matches("$target\game",$prefix)) {throw 'Repair did not rebuild the intact copy'}
     # Let the launcher replacement succeed, then force a sharing violation on a later file.
     [IO.File]::WriteAllText($exe,'previous launcher')
     [IO.File]::WriteAllText("$target\PLAYTEST.txt",'locked')

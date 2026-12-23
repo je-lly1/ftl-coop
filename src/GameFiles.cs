@@ -68,19 +68,50 @@ namespace FtlCoop
         {
             var e = entries[path];
             if (e.Data != null) return e.Data;
-            using (var fs = File.OpenRead(sourcePath))
+            using (var fs = File.OpenRead(sourcePath)) return ReadEntry(fs, e);
+        }
+
+        static byte[] ReadEntry(Stream fs, Entry e)
+        {
+            if (e.Size > int.MaxValue || e.Offset + e.Size > fs.Length) throw new InvalidDataException("Truncated FTL entry.");
+            fs.Position = e.Offset;
+            var raw = ReadExact(fs, checked((int)e.Size));
+            if (e.Flags == 0) return raw;
+            // zlib stream: skip the two-byte header, DeflateStream handles the rest
+            using (var inflate = new DeflateStream(new MemoryStream(raw, 2, raw.Length - 2), CompressionMode.Decompress))
             {
-                fs.Position = e.Offset;
-                var raw = ReadExact(fs, checked((int)e.Size));
-                if (e.Flags == 0) return raw;
-                // zlib stream: skip the two-byte header, DeflateStream handles the rest
-                using (var inflate = new DeflateStream(new MemoryStream(raw, 2, raw.Length - 2), CompressionMode.Decompress))
-                using (var ms = new MemoryStream())
+                var decoded = ReadExact(inflate, checked((int)e.UnpackedSize));
+                if (inflate.ReadByte() != -1) throw new InvalidDataException("Bad unpacked size for " + e.Path);
+                return decoded;
+            }
+        }
+
+        // Slow path for two validated installs with different on-disk archive hashes.
+        // Compare every path and unpacked file, ignoring only archive layout and
+        // CRLF vs LF in our own Lua source. Never accept matching version labels alone.
+        public string ContentDigest()
+        {
+            using (var sha = System.Security.Cryptography.SHA256.Create())
+            using (var input = File.OpenRead(sourcePath))
+            using (var manifest = new MemoryStream())
+            using (var writer = new BinaryWriter(manifest, Encoding.UTF8, true))
+            {
+                foreach (var e in entries.Values.OrderBy(x => x.Path, StringComparer.Ordinal))
                 {
-                    inflate.CopyTo(ms);
-                    if (ms.Length != e.UnpackedSize) throw new InvalidDataException("Bad unpacked size for " + path);
-                    return ms.ToArray();
+                    if (e.Size > 128 * 1024 * 1024 || e.UnpackedSize > 128 * 1024 * 1024)
+                        throw new InvalidDataException("Unexpected FTL entry size.");
+                    var bytes = e.Data ?? ReadEntry(input, e);
+                    if (e.Path == "data/coop.lua")
+                    {
+                        var text = new UTF8Encoding(false, true);
+                        bytes = text.GetBytes(text.GetString(bytes).Replace("\r\n", "\n"));
+                    }
+                    writer.Write(e.Path);
+                    writer.Write(sha.ComputeHash(bytes));
                 }
+                writer.Flush();
+                manifest.Position = 0;
+                return BitConverter.ToString(sha.ComputeHash(manifest)).Replace("-", "");
             }
         }
 

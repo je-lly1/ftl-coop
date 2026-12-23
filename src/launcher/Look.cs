@@ -247,7 +247,7 @@ namespace FtlCoop
             g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
             // A disabled button that is on shows a choice someone else made
             Color fill = !Enabled ? (Selected ? Look.White : Look.Off) : down || Selected ? Look.White : hover || Focused && ShowFocusCues ? Look.Yellow : Look.Grey;
-            float scale = DeviceDpi / 96f;
+            float scale = (Parent as Stage)?.Zoom ?? DeviceDpi / 96f;
             using (var path = Look.Shape(new RectangleF(0.5f, 0.5f, Width - 1.5f, Height - 1.5f), Cut * scale))
             using (var b = new SolidBrush(fill)) g.FillPath(b, path);
             using (var ink = new SolidBrush(Enabled || Selected ? Look.Ink : Color.FromArgb(150, 156, 150)))

@@ -196,7 +196,7 @@ namespace FtlCoop
                 recovery.Visible = remove.Visible = action == "Repair";
                 status.Text = (action == "Install" || action == "Reinstall" ? "Setup creates a separate game copy. Allow 1 GB of space." :
                     action == "Update" ? "Earlier version found. Your settings, saves and backups will be kept." :
-                    "Setup checks your installation and replaces missing or damaged files.") +
+                    "Repair rebuilds the game from your Steam folder. Settings and saves stay in place.") +
                     "\r\nMissing dependencies require a verified download from GitHub (up to 20 MB).";
             }
             catch (Exception ex)

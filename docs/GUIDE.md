@@ -19,6 +19,12 @@ Install each edition in its own empty destination. LAN keeps the previous co-op 
 
 **Steam friends.** The combined installer includes the runtime. When using the optional ZIP instead, extract it in full and keep steam_api64.dll beside FTL Co-op.exe. Both players must be online in Steam, have a valid FTL license and be Steam friends. The launcher checks your account locally. FTL may appear in Steam as your current game.
 
+## Launcher size and lobby checks
+
+**Published beta.10** compares the co-op script, edition, protocol, Hyperspace and the entire installed `ftl.dat` archive. Two equal version labels can still leave Ready disabled. If that happens, compare just the `ftl.dat|` and `Hyperspace.dll|` lines in `game\ftl-coop-files.txt` from both co-op install folders. The lines contain file hashes. Keep invites, personal folders and saves private. Save an F9 report from each launcher while both players are still in the lobby.
+
+**Changes after beta.10** add **− / Auto / +** at the top left. Auto fits the current monitor. A lobby mismatch names the component and F9 includes short local hash prefixes. If only the archive differs, two updated launchers compare all unpacked files. Different packaging and LF versus CRLF in the co-op script are accepted. A real content difference blocks Ready. Verify the original unmodded game in Steam and run the updated **Repair** on both PCs to rebuild the separate game copies. The published beta.10 Repair can reuse an old copy even after Steam fixes files in place.
+
 ## Joining a game
 
 1. Use the same setup and edition on both PCs. If using a standalone ZIP, extract it, run FTL Co-op.exe, pick the original FTL directory and a separate, dedicated destination, then click **Install**.
