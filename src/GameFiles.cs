@@ -39,6 +39,8 @@ namespace FtlCoop
                 if (U16(header, 4) != HeaderSize || U16(header, 6) != EntrySize)
                     throw new InvalidDataException("Unexpected PKG layout in " + path);
                 int count = checked((int)U32(header, 8));
+                if (count > 1000000 || U32(header, 12) > 0x1000000 || HeaderSize + (long)count * EntrySize + U32(header, 12) > fs.Length)
+                    throw new InvalidDataException("Invalid FTL archive index.");
                 var table = ReadExact(fs, checked(count * EntrySize));
                 var paths = ReadExact(fs, checked((int)U32(header, 12)));
                 for (int i = 0; i < count; i++)
@@ -46,7 +48,9 @@ namespace FtlCoop
                     int p = i * EntrySize;
                     uint where = U32(table, p + 4);
                     int start = (int)(where & 0xFFFFFF);
+                    if (start >= paths.Length) throw new InvalidDataException("Invalid FTL path offset.");
                     int end = Array.IndexOf(paths, (byte)0, start);
+                    if (end <= start) throw new InvalidDataException("Invalid FTL archive path.");
                     var e = new Entry
                     {
                         Path = Encoding.UTF8.GetString(paths, start, end - start),
@@ -55,11 +59,21 @@ namespace FtlCoop
                         Size = U32(table, p + 12),
                         UnpackedSize = U32(table, p + 16),
                     };
+                    if (e.Offset + e.Size > fs.Length) throw new InvalidDataException("Truncated FTL archive.");
                     if (Hash(e.Path) != U32(table, p))
                         throw new InvalidDataException("Path hash mismatch for " + e.Path);
                     entries.Add(e.Path, e);
                 }
             }
+        }
+
+        internal IEnumerable<string> Paths { get { return entries.Keys; } }
+        internal string ConfigText()
+        {
+            var config = entries[ExistingMods.Config];
+            if (config.Size > 32 * 1024 * 1024 || config.UnpackedSize > 32 * 1024 * 1024)
+                throw new InvalidDataException("Unexpected hyperspace.xml size.");
+            return new UTF8Encoding(false, true).GetString(Read(ExistingMods.Config));
         }
 
         public bool Contains(string path) { return entries.ContainsKey(path); }
@@ -368,8 +382,112 @@ namespace FtlCoop
         }
     }
 
+    // Inspect the active data archive. A downloaded .ftl in a mod manager's
+    // library doesn't mean the player has actually applied it.
+    static class ExistingMods
+    {
+        internal const string Config = "data/hyperspace.xml";
+        const string Script = "<script>data/coop.lua</script>";
+
+        // Hyperspace accepts XML fragments that a strict XML parser rejects.
+        // Mask comments and CDATA without changing indices in the original.
+        static string Active(string text)
+        {
+            return Regex.Replace(text, @"(?s)<!--.*?-->|<!\[CDATA\[.*?\]\]>", m => new string(' ', m.Length));
+        }
+
+        internal static string Detect(string folder)
+        {
+            var dat = new PkgArchive(Path.Combine(folder, "ftl.dat"));
+            bool configured = dat.Contains(Config);
+            if (dat.Contains("data/coop.lua"))
+                throw new IOException("FTL Co-op is already in this game archive. Use its matching setup to update or uninstall.");
+            string xml = configured ? Active(dat.ConfigText()) : "";
+            bool multiverse = Regex.IsMatch(xml, @"(?i)multiverse|<prefix>\s*(?:mv|mvm|mvhs)\s*</prefix>") ||
+                dat.Paths.Any(p => p.IndexOf("multiverse", StringComparison.OrdinalIgnoreCase) >= 0);
+            bool overhaul = dat.Contains("data/is_overhaul_mod.xml");
+            if ((multiverse || overhaul) && !configured)
+                throw new IOException("Found " + (multiverse ? "Multiverse" : "an overhaul") +
+                    " without an active Hyperspace configuration. Repair that mod first or use clean FTL.");
+            if (multiverse) return "Multiverse (Hyperspace)";
+            if (overhaul) return "a Hyperspace overhaul";
+            if (configured || File.Exists(Path.Combine(folder, "Hyperspace.dll"))) return "Hyperspace";
+            return null;
+        }
+
+        internal static string Warning(string mod, string folder, bool direct)
+        {
+            return "Detected " + mod + " in\r\n" + folder + "\r\n\r\n" +
+                "Co-op will use Hyperspace 1.23.2 and keep existing mod scripts. Both players need the same mods, versions and load order. " +
+                "Other mods may cause crashes or desyncs. Multiverse compatibility is experimental.\r\n\r\n" +
+                (direct ? "Setup will replace FTLGame.exe and ftl.dat and update the Hyperspace runtime if needed. It will back up saves and profiles and keep the previous mod files for uninstall. Choose No to use a separate copy instead.\r\n\r\nInstall on top of this mod?"
+                        : "Your original game folder will stay unchanged.\r\n\r\nBuild the co-op copy using these mods?");
+        }
+
+        static Match Single(string active, string pattern, string name)
+        {
+            var matches = Regex.Matches(active, pattern);
+            if (matches.Count != 1)
+                throw new InvalidDataException("Cannot safely merge hyperspace.xml. Expected one " + name + " section. Use a clean FTL source.");
+            return matches[0];
+        }
+
+        internal static string Merge(string xml, string prefix)
+        {
+            string active = Active(xml);
+            if (active.Contains("data/coop.lua")) throw new InvalidDataException("Co-op is already registered in hyperspace.xml.");
+            var version = Regex.Match(active, @"<version>\s*[\^~>= ]*(\d+\.\d+\.\d+)");
+            Version required;
+            if (version.Success && Version.TryParse(version.Groups[1].Value, out required) && required > new Version(1,23,2))
+                throw new InvalidDataException("This mod requires a newer Hyperspace version than co-op's 1.23.2. Use a clean FTL source.");
+
+            // Some overhauls omit optional sections. Add defaults only when
+            // there is no existing element and the document has a single root.
+            string extra = "";
+            if (!Regex.IsMatch(active, @"</?scripts\b")) extra += "<scripts/>";
+            if (!Regex.IsMatch(active, @"</?seeds\b")) extra += "<seeds/>";
+            if (!Regex.IsMatch(active, @"</?(?:saveFile|prefix)\b"))
+                extra += "<saveFile><prefix>hs</prefix><inheritMode>0</inheritMode></saveFile>";
+            if (extra.Length != 0)
+            {
+                Single(active, @"<FTL\s*>", "FTL");
+                int at = Single(active, @"</FTL\s*>", "closing FTL").Index;
+                xml = xml.Insert(at, extra);
+                active = active.Insert(at, extra);
+            }
+            var scripts = Single(active, @"<scripts\s*/?>", "scripts");
+            var save = Single(active, @"<prefix>\s*[^<]*</prefix\s*>", "save prefix");
+            var file = Single(active, @"(?s)<saveFile\s*>.*?</saveFile\s*>", "saveFile");
+            if (save.Index < file.Index || save.Index + save.Length > file.Index + file.Length)
+                throw new InvalidDataException("Cannot identify the Hyperspace save prefix.");
+            var seeds = Single(active, @"<seeds\b[^>]*>", "seeds");
+            var edits = new Dictionary<Match,string>();
+            if (scripts.Value.Contains("/"))
+                edits.Add(scripts, "<scripts>" + Script + "</scripts>");
+            else
+            {
+                var end = Single(active, @"</scripts\s*>", "closing scripts");
+                if (end.Index < scripts.Index) throw new InvalidDataException("Invalid scripts section in hyperspace.xml.");
+                edits.Add(end, Script + end.Value);
+            }
+            edits.Add(save, "<prefix>" + prefix + "</prefix>");
+            string options = seeds.Value;
+            foreach (var key in new[] { "enabled", "allowUnlocks", "allowAchievements" })
+            {
+                var attr = new Regex(@"\s" + key + @"\s*=\s*(['""])[^'""]*\1");
+                string value = " " + key + "=\"true\"";
+                options = attr.IsMatch(options) ? attr.Replace(options, value) : options.Insert(6, value);
+            }
+            edits.Add(seeds, options);
+            foreach (var change in edits.OrderByDescending(kv => kv.Key.Index))
+                xml = xml.Remove(change.Key.Index, change.Key.Length).Insert(change.Key.Index, change.Value);
+            return xml;
+        }
+    }
+
     static class Setup
     {
+        internal const string RuntimeHash = "76DF0AEDDADA8BE9CABEFD917964C9603C1BB5D4C08943362A463050996A746A";
         const string Stamp = "coop-version.txt";
         /// <summary>Holds the name of the copy's save files, so the launcher can find them.</summary>
         public const string SaveNameFile = "save-name.txt";
@@ -398,11 +516,13 @@ namespace FtlCoop
             var original = File.ReadAllBytes(Path.Combine(game, "FTLGame.exe"));
             var exe = Bps.IsResult(parts.Rollback, original) ? original : Bps.Apply(parts.Rollback, original);
             using (var sha = System.Security.Cryptography.SHA256.Create())
-                if (BitConverter.ToString(sha.ComputeHash(exe)).Replace("-", "") != "76DF0AEDDADA8BE9CABEFD917964C9603C1BB5D4C08943362A463050996A746A")
+                if (BitConverter.ToString(sha.ComputeHash(exe)).Replace("-", "") != RuntimeHash)
                     throw new InvalidDataException("The resulting game executable is not the expected FTL 1.6.9.");
             var dat = new PkgArchive(Path.Combine(game, "ftl.dat"));
 
-            say("Adding Hyperspace");
+            if (dat.Contains("data/coop.lua")) throw new IOException("The source already contains co-op.");
+            bool configured = dat.Contains(ExistingMods.Config);
+            say(configured ? "Keeping existing Hyperspace configuration" : "Adding Hyperspace");
             var dlls = new Dictionary<string, byte[]>();
             using (var zip = new ZipArchive(new MemoryStream(parts.Hyperspace)))
             {
@@ -412,15 +532,12 @@ namespace FtlCoop
                     var ms = new MemoryStream();
                     using (var s = e.Open()) s.CopyTo(ms);
                     if (e.Name.EndsWith(".dll")) dlls[e.Name] = ms.ToArray();
-                    else { ms.Position = 0; ModInstaller.Install(dat, ms); }
+                    else if (!configured) { ms.Position = 0; ModInstaller.Install(dat, ms); }
                 }
             }
             if (!dlls.ContainsKey("Hyperspace.dll")) throw new InvalidDataException("The Hyperspace download is incomplete");
 
-            string config = Encoding.UTF8.GetString(dat.Read("data/hyperspace.xml"));
-            config = ReplaceOnce(config, "\n<scripts/>", "\n<scripts><script>data/coop.lua</script></scripts>");
-            // Co-op runs are seeded so both maps match, and by default Hyperspace keeps no ship unlocks or achievements from seeded runs
-            config = ReplaceOnce(config, "allowUnlocks=\"false\" allowAchievements=\"false\"", "allowUnlocks=\"true\" allowAchievements=\"true\"");
+            string config = dat.ConfigText();
             dat.Write("data/coop.lua", parts.Script);
 
             foreach (var copy in copies)
@@ -429,7 +546,7 @@ namespace FtlCoop
                 say("Writing " + dir);
                 Directory.CreateDirectory(dir);
 
-                dat.Write("data/hyperspace.xml", Encoding.UTF8.GetBytes(ReplaceOnce(config, "<prefix>hs</prefix>", "<prefix>" + copy.Value + "</prefix>")));
+                dat.Write(ExistingMods.Config, Encoding.UTF8.GetBytes(ExistingMods.Merge(config, copy.Value)));
                 dat.Save(Path.Combine(dir, "ftl.dat"));
                 File.WriteAllBytes(Path.Combine(dir, "FTLGame.exe"), exe);
                 foreach (var name in new[] { "bass.dll", "bassmix.dll", "steam_api.dll", "steam_wrapper.dll" })
@@ -441,12 +558,5 @@ namespace FtlCoop
             }
         }
 
-        static string ReplaceOnce(string text, string from, string to)
-        {
-            int at = text.IndexOf(from, StringComparison.Ordinal);
-            if (at < 0 || text.IndexOf(from, at + 1, StringComparison.Ordinal) >= 0)
-                throw new InvalidDataException("Expected exactly one \"" + from.Trim() + "\" in hyperspace.xml");
-            return text.Substring(0, at) + to + text.Substring(at + from.Length);
-        }
     }
 }

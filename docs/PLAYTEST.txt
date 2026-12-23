@@ -19,7 +19,13 @@ Confirm the folder and allow verified downloads if needed. No SDK is needed.
 Direct installation replaces FTLGame.exe and ftl.dat. Setup first copies
 saves and profiles to %LOCALAPPDATA%\FTL Co-op\Save backups. To keep the
 original game files or play in two windows, uncheck direct installation
-and choose a separate folder. Allow 1 GB per game copy.
+and choose a separate folder. Allow 1 GB per game copy, more for mods.
+
+If setup detects Hyperspace or Multiverse, No cancels the install.
+Yes keeps existing scripts and uses the verified Hyperspace 1.23.2
+runtime. Both players need matching mods, versions and load order.
+Multiverse gameplay is experimental. For direct installs over a mod,
+keep FTL-Coop-PreviousMod in the game folder until you uninstall.
 
 For an existing installation, use Scan for installs or browse to the
 installed folder. Choose Update to keep the same edition and location.
@@ -117,6 +123,8 @@ MAINTENANCE
 
 Close FTL and the tray helper, then rerun setup. Select Update for older
 versions or Repair to rebuild a separate copy. Uninstall keeps saves,
-backups and modified files. After removing a direct install, verify FTL
-in Steam under Properties > Installed Files to restore the original game.
+backups and modified files. If you installed over a mod, Uninstall
+restores the previous mod files. Uninstall before changing other mods.
+For a previously clean direct install, restore the original game through
+Steam under Properties > Installed Files > Verify integrity of game files.
 Steam and LAN keep different co-op profiles.

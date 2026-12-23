@@ -274,8 +274,9 @@ namespace FtlCoop
                     status.Text = "Update from " + plan.InstalledVersion + " to " + Dependency.Version +
                         ".\r\nYour settings, saves and backups will be kept.";
                 else if (direct.Checked)
-                    status.Text = remove.Enabled ? "Direct install detected. Uninstall keeps saves and profiles. Afterwards, verify FTL's files in Steam." :
-                        "Replaces FTLGame.exe and ftl.dat. Only saves and profiles are backed up. After uninstalling, verify game files in Steam.";
+                    status.Text = plan.RestoresMod ? "Uninstall will restore your previous mod installation. Saves and profiles stay in place." :
+                        remove.Enabled ? "Direct install detected. Uninstall keeps saves and profiles. Afterwards, verify FTL's files in Steam." :
+                        "Replaces FTLGame.exe and ftl.dat. Setup checks for Hyperspace and Multiverse and asks before changing files.";
                 else
                     status.Text = (action == "Repair" ? "Repair rebuilds the game from your Steam folder. Settings and saves stay in place." :
                         "Setup creates a separate game copy. Allow 1 GB of space.") +
@@ -354,11 +355,11 @@ namespace FtlCoop
                     return;
                 }
                 Install.RequireClosed();
-                if (inPlace)
+                if (inPlace && (uninstall || mode == "Update"))
                 {
-                    string warning = uninstall ? "Remove the direct co-op installation? Saves, backups and changed files stay. Verify FTL in Steam before playing again." :
-                        mode == "Update" ? "Update the direct co-op installation? Setup will back up saves and profiles first." :
-                        "Replace FTLGame.exe and ftl.dat in this Steam folder? Only your saves and profiles will be backed up. Restore original files by verifying FTL through Steam.";
+                    string warning = !uninstall ? "Update the direct co-op installation? Setup will back up saves and profiles first." :
+                        plan.RestoresMod ? "Remove co-op and restore your previous mod installation? Saves and profiles stay in place." :
+                        "Remove the direct co-op installation? Saves, backups and changed files stay. Verify FTL in Steam before playing again.";
                     if (MessageBox.Show(this,warning+"\r\n\r\n"+plan.Target,Text,MessageBoxButtons.YesNo,MessageBoxIcon.Warning,
                         MessageBoxDefaultButton.Button2)!=DialogResult.Yes) return;
                 }
@@ -371,6 +372,8 @@ namespace FtlCoop
                 foreach (Control c in Controls) c.Enabled = false;
                 status.Enabled = progress.Enabled = progress.Visible = true;
                 Action<string> report = message => Invoke(new Action(() => status.Text = message + " ..."));
+                plan.ConfirmSource = warning => (bool)Invoke(new Func<bool>(() => MessageBox.Show(this,warning,Text,
+                    MessageBoxButtons.YesNo,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2) == DialogResult.Yes));
                 Func<string,bool> consent = patch => (bool)Invoke(new Func<bool>(() => MessageBox.Show(this,
                     "Download missing dependencies from the FTL-Hyperspace projects on GitHub?\r\n\r\n" +
                     "Hyperspace 1.23.2 and " + patch + " (up to 20 MB). Setup verifies both files before use.\r\n\r\n" +
@@ -384,7 +387,7 @@ namespace FtlCoop
                     if (uninstall)
                     {
                         status.ForeColor = Aqua;
-                        status.Text = "Uninstalled. In Steam, open FTL > Properties > Installed Files > Verify integrity of game files.";
+                        status.Text = plan.RestoresMod ? "Co-op removed. Your previous mod installation was restored." : "Uninstalled. In Steam, open FTL > Properties > Installed Files > Verify integrity of game files.";
                         MessageBox.Show(this,status.Text+"\r\n\r\n"+(detail.Length==0 ? "Saves and backups kept." :
                             "Changed files kept: "+detail),Text);
                     }
@@ -400,7 +403,7 @@ namespace FtlCoop
                 });
                 Finish(plan,uninstall);
             }
-            catch (OperationCanceledException) { status.Text = "Download cancelled. No installation files changed."; }
+            catch (OperationCanceledException) { status.Text = "Setup cancelled. No installation files changed."; }
             catch (Exception ex)
             {
                 status.ForeColor = Color.LightSalmon;

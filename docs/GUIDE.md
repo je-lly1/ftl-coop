@@ -6,7 +6,11 @@
 
 **Local beta.11** opens the lobby inside FTL. Each player needs a licensed Windows Steam copy. Close FTL and the tray helper before running setup. Use the same version and edition on both PCs.
 
-New installs default to **Steam friends** and **Install directly in Steam's FTL folder**. This requires clean, matching Steam 1.6.14 files. Setup asks before replacing `FTLGame.exe` and `ftl.dat`. It backs up saves and profiles in `%LOCALAPPDATA%\FTL Co-op\Save backups`. After **Uninstall**, verify FTL through Steam to restore the original game files.
+New installs default to **Steam friends** and **Install directly in Steam's FTL folder**. Start with clean Steam 1.6.14 files for the tested configuration. Setup asks before replacing `FTLGame.exe` and `ftl.dat`. It backs up saves and profiles in `%LOCALAPPDATA%\FTL Co-op\Save backups`. After **Uninstall** on a previously clean copy, verify FTL through Steam to restore the original game files.
+
+**Already using Hyperspace or Multiverse?** Setup checks the active game files and asks before proceeding. Choose **No** to cancel. Choose **Yes** to keep your mod data and scripts and use the verified Hyperspace 1.23.2 runtime. Both players need the same mods, versions and load order. Multiverse gameplay is experimental. Use a separate copy to leave your original folder alone.
+
+Direct installation over a recognized mod requires Steam 1.6.14 or the verified Hyperspace 1.6.9 executable. Keep `FTL-Coop-PreviousMod` in the game folder. **Uninstall** uses it to restore your previous mod files. Uninstall before applying other mods or verifying Steam files.
 
 Uncheck direct installation for a separate copy or two windows. Setup detects existing copies and offers **Update** in the original location. Use **Scan for installs** or browse to another copy if needed. **Repair** rebuilds a separate copy from the original game. See the [playtest guide](PLAYTEST.txt) and [security notes](../SECURITY.md).
 

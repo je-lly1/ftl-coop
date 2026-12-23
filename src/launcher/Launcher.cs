@@ -93,7 +93,7 @@ namespace FtlCoop
             if (Direct && (!File.Exists(Path.Combine(Application.StartupPath, InstallGuard.DirectMarker)) ||
                 Setup.Installed(Application.StartupPath) == 0))
             {
-                MessageBox.Show("Incomplete direct installation. Run setup to uninstall, then verify FTL in Steam.", Title);
+                MessageBox.Show("Incomplete direct installation. Run setup to uninstall and follow its recovery instructions.", Title);
                 return;
             }
             if (!Direct && Setup.Installed(Path.Combine(Application.StartupPath, "game")) == 0)
@@ -588,7 +588,13 @@ namespace FtlCoop
         {
             download = false;
             Dependency patch;
-            try { patch = Dependency.ForGame(game); }
+            try
+            {
+                patch = Dependency.ForGame(game);
+                string mod = ExistingMods.Detect(game);
+                if (mod != null && MessageBox.Show(this,ExistingMods.Warning(mod,game,false),Title,
+                    MessageBoxButtons.YesNo,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2)!=DialogResult.Yes) return false;
+            }
             catch (Exception e) when (e is IOException || e is InvalidDataException || e is UnauthorizedAccessException) { Problem(e.Message); return false; }
             string cache = Dependency.Cache;
             download = !File.Exists(Path.Combine(cache, Dependency.Hyperspace.Name)) ||
@@ -610,7 +616,7 @@ namespace FtlCoop
                 if (Direct)
                 {
                     if (second || Setup.Installed(GameDir) != parts.BuildNumber || !InstallGuard.MatchesGame(GameDir, SavePrefix, true))
-                        throw new IOException("The direct install changed. Uninstall with setup, verify FTL in Steam and reinstall.");
+                        throw new IOException("The direct install changed. Uninstall with setup and follow its recovery instructions.");
                     return;
                 }
                 if (Setup.Installed(GameDir) != parts.BuildNumber || !InstallGuard.Matches(GameDir, SavePrefix)) copies[GameDir] = SavePrefix;

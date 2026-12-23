@@ -8,8 +8,6 @@ namespace FtlCoop
 {
     sealed partial class Install
     {
-        // The direct prototype accepts only the stock data set verified in the lab.
-        // A different build or another mod must never be silently overwritten.
         const string StockData = "D7C4744F91F96303C0342B30C2DCB63843050E0F489426200C683D02FB8ABC7D";
         const string StockExe = "216AB7EC04AF5C9C5D09C9C449D409A4CF0501E6C09C8CF252F650D5674D634C";
         const string Entry = "FTLGame.exe", Data = "ftl.dat";
@@ -66,11 +64,24 @@ namespace FtlCoop
             InstallGuard.Safe(Target);
             if (!GameLocation.IsFtl(Target)) throw new IOException("Select the original Steam FTL folder.");
             foreach (var entry in Directory.EnumerateFileSystemEntries(Target)) RejectLink(entry);
-            foreach (var name in Added.Concat(new[] { Dll, InstallGuard.DirectMarker, "dinput8.dll", "winmm.dll", "version.dll" }))
+            foreach (var name in Added.Concat(new[] { Dll, InstallGuard.DirectMarker, Previous, "dinput8.dll", "winmm.dll", "version.dll" }))
+            {
+                bool loader = name=="Hyperspace.dll" || (name=="xinput1_4.dll" && File.Exists(RootFile("Hyperspace.dll")));
+                if (loader && !Directory.Exists(RootFile(name))) continue;
                 if (File.Exists(RootFile(name)) || Directory.Exists(RootFile(name)))
                     throw new IOException("Existing file or mod detected: " + name + ". Use a clean Steam installation.");
-            if (hashes && (FileDigest(RootFile(Entry))!=StockExe || FileDigest(RootFile(Data))!=StockData))
-                throw new IOException("Direct install requires the tested clean Steam game files. Verify FTL or use the separate install.");
+            }
+            if (!hashes) return;
+            if (RestoresMod)
+            {
+                CheckOriginals(Target,false);
+                if (original[Entry]!=StockExe && original[Entry]!=Setup.RuntimeHash)
+                    throw new IOException("Unsupported modded FTL executable. Use Steam FTL 1.6.14 or the verified Hyperspace 1.6.9 build.");
+                if (original[Data]!=StockData && !new PkgArchive(RootFile(Data)).Contains(ExistingMods.Config))
+                    throw new IOException("Unknown modified ftl.dat without Hyperspace configuration. Use a clean game folder.");
+            }
+            else if (File.Exists(RootFile("Hyperspace.dll")) || FileDigest(RootFile(Entry))!=StockExe || FileDigest(RootFile(Data))!=StockData)
+                throw new IOException("Direct install requires the tested clean Steam game files or a recognized Hyperspace install.");
         }
 
         void CheckPending()
@@ -98,7 +109,8 @@ namespace FtlCoop
             var lines=File.ReadAllLines(path);
             var names=DirectNames();
             if (lines.Length==0 || lines[0]!=Name) throw new IOException("Select the edition used for this installation.");
-            if (lines.Length!=names.Length+1) throw new IOException("Incomplete direct installation receipt.");
+            if (lines.Length!=names.Length+1 && lines.Length!=names.Length+2) throw new IOException("Incomplete direct installation receipt.");
+            ReadOriginals(lines.Length==names.Length+2 ? lines.Last() : null);
             var result=new Dictionary<string,string>();
             for (int i=0;i<names.Length;i++)
             {
@@ -115,7 +127,13 @@ namespace FtlCoop
         {
             RequireClosed();
             CheckPending();
+            CheckDirect(false);
+            report("Checking for existing mods");
+            original.Clear();
+            ReviewSource(Target,true);
             CheckDirect(true);
+            if (RestoresMod && new DriveInfo(Path.GetPathRoot(Target)).AvailableFreeSpace < 2 * new FileInfo(RootFile(Data)).Length + 128L * 1024 * 1024)
+                throw new IOException("Free space for two copies of the modded ftl.dat plus 128 MB before installing in Steam.");
             var parts = new Parts { Script=Read("coop.lua") };
             var patch = Dependency.ForGame(Target);
             bool missing = !File.Exists(Path.Combine(cache,Dependency.Hyperspace.Name)) || !File.Exists(Path.Combine(cache,patch.Name));
@@ -134,6 +152,12 @@ namespace FtlCoop
                 string receipt = StageReceipt(stage);
                 report("Backing up saves and profiles");
                 string snapshot = Snapshot(saves,backups);
+                if (RestoresMod)
+                {
+                    report("Preserving the previous mod installation");
+                    InstallOverMod(stage);
+                    return snapshot;
+                }
                 CheckDirect(true);
                 RequireClosed();
                 report("Installing in the Steam folder");
@@ -152,7 +176,7 @@ namespace FtlCoop
             }
             finally
             {
-                if (Directory.Exists(work)) Directory.Delete(work,true);
+                if (!rollbackIncomplete && Directory.Exists(work)) Directory.Delete(work,true);
             }
         }
 
@@ -176,6 +200,7 @@ namespace FtlCoop
                 string file = Path.Combine(stage,name);
                 lines.Add(name+"|"+FileDigest(File.Exists(file) ? file : RootFile(name)));
             }
+            if (RestoresMod) lines.Add(OriginalRecord());
             File.WriteAllLines(receipt,lines);
             return receipt;
         }
@@ -184,7 +209,8 @@ namespace FtlCoop
         {
             if (!InstallGuard.MatchesGame(Target,prefix,true) ||
                 ReadDirect().Any(kv => !File.Exists(RootFile(kv.Key)) || FileDigest(RootFile(kv.Key)) != kv.Value))
-                throw new IOException("Direct installation files changed. Uninstall, verify FTL in Steam, then reinstall.");
+                throw new IOException("Direct installation files changed. Check the installation before continuing.");
+            if (RestoresMod) CheckOriginals(RootFile(Previous),true);
         }
 
         // A direct copy already contains Hyperspace. Replacing only the script
@@ -239,9 +265,11 @@ namespace FtlCoop
             RequireClosed();
             CheckPending();
             var hashes=ReadDirect();
+            if (RestoresMod) RestoreMod(hashes);
             var changed=new List<string>();
             foreach (string n in DirectNames().Reverse())
             {
+                if (original.ContainsKey(n)) continue;
                 string path=RootFile(n);
                 if (!File.Exists(path)) continue;
                 string hash=FileDigest(path);
@@ -249,6 +277,7 @@ namespace FtlCoop
                 else if (!((n==Entry && hash==StockExe) || (n==Data && hash==StockData))) changed.Add(n);
             }
             File.Delete(RootFile(InstallGuard.DirectMarker));
+            if (RestoresMod) ClearOriginals();
             return string.Join(", ",changed);
         }
     }

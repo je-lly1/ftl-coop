@@ -307,6 +307,7 @@ namespace FtlCoop
             bool rebuildSecond = Directory.Exists(second) && (refreshSource || !intact(second, prefix + "_2"));
             if (rebuild || rebuildSecond)
             {
+                ReviewSource(ftl,false);
                 long bytes = (rebuild && rebuildSecond ? 2L : 1L) * 1024 * 1024 * 1024;
                 if (new DriveInfo(Path.GetPathRoot(Target)).AvailableFreeSpace < bytes)
                     throw new IOException("Allow 1 GB of free space per game copy on the destination drive.");
