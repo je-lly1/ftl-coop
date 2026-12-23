@@ -4,7 +4,7 @@
 
 Heya! Ever since I started playing FTL, I’ve wondered what it’d be like to play a co-op run with a friend. So I built (okay, vibeslopped) this mod for exactly two players. Balance is still a bit muddy, so I’d love to hear your ideas!
 
-**[Download the Windows installer](https://github.com/je-lly1/ftl-coop/releases/download/v0.6.0-beta.12.1/FTL-Coop-Setup.exe)** · [SHA-256](https://github.com/je-lly1/ftl-coop/releases/download/v0.6.0-beta.12.1/FTL-Coop-Setup.exe.sha256) · [Release notes](https://github.com/je-lly1/ftl-coop/releases/tag/v0.6.0-beta.12.1)
+**[Download the Windows installer](https://github.com/je-lly1/ftl-coop/releases/download/v0.6.0-beta.12.1/FTL-Coop-Setup.exe)** · [Release notes](https://github.com/je-lly1/ftl-coop/releases/tag/v0.6.0-beta.12.1)
 
 > [!WARNING]
 > The installer and launchers are unsigned. SmartScreen may show “Windows protected your PC.”
