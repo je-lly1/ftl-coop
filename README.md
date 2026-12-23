@@ -7,7 +7,7 @@ Heya! Ever since I started playing FTL, I’ve wondered what it’d be like to p
 **[Download the Windows installer](https://github.com/je-lly1/ftl-coop/releases/download/v0.6.0-beta.12/FTL-Coop-Setup.exe)** · [SHA-256](https://github.com/je-lly1/ftl-coop/releases/download/v0.6.0-beta.12/FTL-Coop-Setup.exe.sha256) · [Release notes](https://github.com/je-lly1/ftl-coop/releases/tag/v0.6.0-beta.12)
 
 > [!WARNING]
-> The installer and launchers are unsigned. SmartScreen may show “Windows protected your PC.” A player also reported a Trojan alert on beta.10. We couldn’t confirm which file triggered it. If antivirus flags a file, stop and leave it quarantined. Keep protection enabled and [check the security guide](SECURITY.md#windows-installer).
+> The installer and launchers are unsigned. SmartScreen may show “Windows protected your PC.”
 
 | Taking down a pirate | Defending your ally | Voting on a beacon |
 | :---: | :---: | :---: |
