@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.6.0-beta.12 (unreleased)
+
+- Move a separate installation into Steam, keep both or cancel. Preserve the primary campaign, profiles, game settings, launcher preferences and checkpoint history.
+- Back up replaced settings and stop on conflicting progress or a pending rewind. Retire the old launcher and matching shortcuts only after the Steam copy passes verification.
+
 ## 0.6.0-beta.11 - in-game lobby and Steam installation
 
 - Host, join, invite Steam friends and choose co-op difficulty from FTL's main menu. Link both games to start or continue together.

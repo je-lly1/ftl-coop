@@ -23,7 +23,8 @@ namespace FtlCoop
         readonly ProgressBar progress;
         readonly float scale;
         bool busy, selecting;
-        readonly Button scan;
+        readonly Button scan, findSeparate;
+        string selectedSeparate;
         Install completed;
         string displayedAction;
 
@@ -123,6 +124,7 @@ namespace FtlCoop
             game.TextChanged += (s,e) => { if (!selecting && direct.Checked) target.Text = game.Text; };
             At(desktop,30,382,300,26);
             desktop.Text = "Add a desktop shortcut";
+            findSeparate = ActionButton("Find separate copy...",30,378,290,FindSeparate,32);
             guide = ActionButton("Playtest guide",344,378,148,() => TextDialog("Playtest guide","PLAYTEST.txt"),32);
             licenses = ActionButton("Licenses",502,378,132,() => TextDialog("Licenses","LICENSE","THIRD-PARTY-NOTICES.md"),32);
             progress = At(new ProgressBar { Visible = false, Style = ProgressBarStyle.Marquee },30,419,604,5);
@@ -219,12 +221,44 @@ namespace FtlCoop
             direct.Checked = true;
         }
 
+        // A browsed installation may not have shortcuts. Remember it when
+        // switching destinations so the automatic scan doesn't lose the selection.
+        void FindSeparate()
+        {
+            using (var dialog = new FolderBrowserDialog { Description = "Select the separate folder containing FTL Co-op.exe", ShowNewFolderButton = false })
+            {
+                if (dialog.ShowDialog(this) != DialogResult.OK) return;
+                var copy = Install.Detect(dialog.SelectedPath);
+                if (copy == null || copy.InPlace || !File.Exists(copy.Launcher))
+                {
+                    MessageBox.Show(this,"Select the separate installation folder, not its game subfolder. Finish any pending rewind first.",Text);
+                    return;
+                }
+                selectedSeparate = copy.Target;
+                status.Text = "Separate copy selected. Click Install in Steam to review migration.\r\n" + copy.Target;
+            }
+        }
+
+        bool ChooseMigration(Install plan)
+        {
+            var copies = Install.FindCopies(Install.Locations(plan.Target,selectedSeparate))
+                .FindAll(c => !c.InPlace && File.Exists(c.Launcher));
+            if (copies.Count == 0) return true;
+            using (var dialog = new MigrationDialog(plan,copies,scale))
+            {
+                var answer = dialog.ShowDialog(this);
+                if (answer == DialogResult.Yes) plan.MigrateFrom = dialog.Selected;
+                return answer == DialogResult.Yes || answer == DialogResult.No;
+            }
+        }
+
         void SelectCopy(Install copy)
         {
             selecting = true;
             try
             {
                 if (copy.InPlace) game.Text = copy.Target;
+                else selectedSeparate = copy.Target;
                 direct.Checked = copy.InPlace;
                 (copy.SteamEdition ? steam : lan).Checked = true;
             }
@@ -254,7 +288,7 @@ namespace FtlCoop
         void RefreshAction()
         {
             if (busy || completed != null) return;
-            recovery.Visible = false;
+            recovery.Visible = findSeparate.Visible = false;
             remove.Visible = true;
             remove.Enabled = false;
             apply.Visible = apply.Enabled = true;
@@ -264,6 +298,8 @@ namespace FtlCoop
                 var plan = new Install(steam.Checked,target.Text.Trim());
                 string action = displayedAction = direct.Checked ? plan.DirectAction() : plan.State();
                 remove.Enabled = Install.CanRemove(action);
+                if (!direct.Checked && remove.Enabled) selectedSeparate = plan.Target;
+                findSeparate.Visible = direct.Checked && action == "Install";
                 recovery.Visible = !direct.Checked && remove.Enabled;
                 apply.Visible = apply.Enabled = action != "Uninstall" && action != "Newer";
                 apply.Text = direct.Checked && action == "Install" ? "Install in Steam" :
@@ -272,7 +308,7 @@ namespace FtlCoop
                     status.Text = "Installed " + plan.InstalledVersion + " is newer than this setup. Use a matching or newer installer.";
                 else if (action == "Update")
                     status.Text = "Update from " + plan.InstalledVersion + " to " + Dependency.Version +
-                        ".\r\nYour settings, saves and backups will be kept.";
+                        (direct.Checked ? ".\r\nYour settings, saves and backups will be kept." : ".\r\nTo migrate instead, check Install directly in Steam's FTL folder.");
                 else if (direct.Checked)
                     status.Text = plan.RestoresMod ? "Uninstall will restore your previous mod installation. Saves and profiles stay in place." :
                         remove.Enabled ? "Direct install detected. Uninstall keeps saves and profiles. Afterwards, verify FTL's files in Steam." :
@@ -355,6 +391,7 @@ namespace FtlCoop
                     return;
                 }
                 Install.RequireClosed();
+                if (inPlace && mode == "Install" && !ChooseMigration(plan)) return;
                 if (inPlace && (uninstall || mode == "Update"))
                 {
                     string warning = !uninstall ? "Update the direct co-op installation? Setup will back up saves and profiles first." :
@@ -393,7 +430,10 @@ namespace FtlCoop
                     }
                     else
                     {
-                        ShowCompleted(plan,detail==null ? "No existing saves found." : "Save backup: "+detail);
+                        if (!string.IsNullOrEmpty(plan.MigrationNotice))
+                            MessageBox.Show(this,plan.MigrationNotice,Text,MessageBoxButtons.OK,MessageBoxIcon.Warning);
+                        ShowCompleted(plan,detail==null ? "No existing saves found." :
+                            (plan.MigrateFrom != null ? "Migration complete. Backups in " : "Save backup: ")+detail);
                     }
                     return;
                 }
@@ -452,7 +492,7 @@ namespace FtlCoop
         void ShowCompleted(Install plan, string detail)
         {
             completed = plan;
-            recovery.Visible = remove.Visible = close.Visible = false;
+            findSeparate.Visible = recovery.Visible = remove.Visible = close.Visible = false;
             status.ForeColor = Aqua;
             status.Text = plan.Name + " is ready. Click Open game to start FTL.\r\n" + detail;
             guide.Enabled = licenses.Enabled = apply.Enabled = true;

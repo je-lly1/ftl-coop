@@ -28,8 +28,13 @@ namespace FtlCoop
             }
             if (ConfirmSource != null && (mod != null || direct))
             {
+                string backup = MigrateFrom == null ? "Only your saves and profiles will be backed up." :
+                    "Saves, profiles and any replaced settings will be backed up.";
                 string warning = mod != null ? ExistingMods.Warning(mod,source,direct) :
-                    "Replace FTLGame.exe and ftl.dat in this Steam folder? Only your saves and profiles will be backed up. Restore original files by verifying FTL through Steam.\r\n\r\n" + source;
+                    "Replace FTLGame.exe and ftl.dat in this Steam folder? " + backup +
+                    " Restore original files by verifying FTL through Steam.\r\n\r\n" + source;
+                if (direct && MigrateFrom != null)
+                    warning += "\r\n\r\nMigrate from " + MigrateFrom.Target + " and remove its launcher after verification.";
                 if (!ConfirmSource(warning)) throw new OperationCanceledException();
             }
         }
@@ -72,20 +77,28 @@ namespace FtlCoop
             }
         }
 
-        void InstallOverMod(string stage)
+        void CommitDirect(string stage, Migration move, string snapshot)
         {
-            string backup = Path.Combine(stage,Previous);
-            Directory.CreateDirectory(backup);
-            foreach (string name in original.Keys)
-                File.Copy(RootFile(name),Path.Combine(backup,name+".bak"));
-            CheckOriginals(backup,true);
+            var changes = new List<string>();
+            if (RestoresMod)
+            {
+                string backup = Path.Combine(stage,Previous);
+                Directory.CreateDirectory(backup);
+                foreach (string name in original.Keys)
+                    File.Copy(RootFile(name),Path.Combine(backup,name+".bak"));
+                CheckOriginals(backup,true);
+                changes.Add(Previous);
+            }
             CheckDirect(true);
             RequireClosed();
-            var changes = new List<string> { Previous, InstallGuard.DirectMarker };
+            changes.Add(InstallGuard.DirectMarker);
             // Leave an already matching, verified runtime in place.
             changes.AddRange(DirectNames().Where(n => !original.ContainsKey(n) ||
                 original[n] != FileDigest(Path.Combine(stage,n))));
-            Commit(stage,changes,VerifyDirect);
+            Commit(stage,changes,() => {
+                VerifyDirect();
+                if (move != null) move.Import(snapshot);
+            });
         }
 
         void RestoreMod(Dictionary<string,string> installed)

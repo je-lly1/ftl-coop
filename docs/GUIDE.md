@@ -12,6 +12,16 @@ Direct installation over a recognized mod requires Steam 1.6.14 or the verified 
 
 Uncheck direct installation for a separate copy or two windows. Setup detects existing copies and offers **Update** in the original location. Use **Scan for installs** or browse to another copy if needed. **Repair** rebuilds a separate copy from the original game. See the [playtest guide](PLAYTEST.txt) and [security notes](../SECURITY.md).
 
+## Moving a separate copy into Steam in beta.12
+
+**Update** upgrades the copy in its current folder. To move a separate beta.10 or beta.11 installation instead, close FTL and its tray helper, select the destination edition, check **Install directly in Steam's FTL folder** and click **Install in Steam**. For custom locations, use **Find separate copy** and choose the folder containing `FTL Co-op.exe`. Check the source and destination before confirming.
+
+- **Migrate to Steam** copies the first game's settings, nickname, co-op difficulty, Veterans preference, network choice and checkpoint history. Setup verifies the direct installation before retiring the old launcher and game files. It removes only matching co-op shortcuts from the Desktop and Start menu. Start FTL with Steam's **Play** button.
+- **Keep both** leaves the separate installation and shortcuts in place. Use this if you still play in two windows. Both copies of the same edition share the primary save and profile.
+- **Cancel** leaves both folders unchanged.
+
+When switching editions, migration copies your primary campaign and profile to the new edition's save names. It leaves the originals alone and refuses to overwrite conflicting progress. Finish any pending rewind first. Setup saves a snapshot in `%LOCALAPPDATA%\FTL Co-op\Save backups`, including any replaced settings under `previous-settings`. The previous folder keeps personal files and backup copies. Other mods must already be installed in the destination if you want to keep playing with them.
+
 ## Choose an edition
 
 | Edition | Network | Separate folder under `%LOCALAPPDATA%\Programs` | Primary save prefix |
@@ -19,7 +29,7 @@ Uncheck direct installation for a separate copy or two windows. Setup detects ex
 | LAN | Home network or two windows, no Steam login needed for networking | FTL Co-op LAN | hs_coop |
 | Steam | Steam friends, home network or two windows | FTL Co-op Steam | hs_coop_steam |
 
-Only one edition fits in the Steam folder. Use separate folders for additional copies. LAN keeps the previous co-op save names. The Steam edition starts with separate saves and backups, including when you select Home network. It does not migrate previous runs. Keep both players on the same edition and version.
+Only one edition fits in the Steam folder. Use separate folders for additional copies. LAN keeps the previous co-op save names. The Steam edition starts with separate saves and backups, including when you select Home network. A normal installation leaves other editions’ runs alone. Only the explicit migration option copies progress between editions. Keep both players on the same edition and version.
 
 **Steam friends.** The combined installer includes the runtime. When using the optional ZIP instead, extract it in full and keep steam_api64.dll beside FTL Co-op.exe. Both players must be online in Steam, have a valid FTL license and be Steam friends. The launcher checks your account locally. FTL may appear in Steam as your current game.
 
@@ -131,7 +141,7 @@ Use 64-bit Windows, PowerShell and Visual Studio Build Tools with the .NET Frame
 .\scripts\build-launcher.ps1
 ```
 
-The default output is `dist\v0.6.0-beta.11\FTL Co-op.exe` with LICENSE and THIRD-PARTY-NOTICES.md. F1 displays both inside the application. The LAN build requires no game installation, dependency download or Steam SDK. Keep older executables and SDK files out of release packages.
+The default output is `dist\v0.6.0-beta.12\FTL Co-op.exe` with LICENSE and THIRD-PARTY-NOTICES.md. F1 displays both inside the application. The LAN build requires no game installation, dependency download or Steam SDK. Keep older executables and SDK files out of release packages.
 
 To create the combined installer, install the Visual C++ x64 build tools for export checks and supply your own original Valve SDK archive. From the repository root run
 
@@ -139,7 +149,7 @@ To create the combined installer, install the Visual C++ x64 build tools for exp
 .\scripts\build-installer.ps1 -SteamSdkZip 'C:\path\to\steamworks_sdk_165.zip'
 ```
 
-Output goes to `dist\private-steam\setup-0.6.0-beta.11\FTL-Coop-Setup.exe`. The separate LAN build remains available without SDK access.
+Output goes to `dist\private-steam\setup-0.6.0-beta.12\FTL-Coop-Setup.exe`. The separate LAN build remains available without SDK access.
 
 ## Developer checks
 

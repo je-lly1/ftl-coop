@@ -146,8 +146,7 @@ namespace FtlCoop
 
         Launcher(string[] args)
         {
-            home = Direct ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                "FTL Co-op", InstallName + " Direct") : Path.GetDirectoryName(Application.ExecutablePath);
+            home = Direct ? Dependency.DirectHome(Steam.Enabled) : Path.GetDirectoryName(Application.ExecutablePath);
             if (Direct) Directory.CreateDirectory(home);
             Text = Title + " v" + Dependency.Version + (Steam.Enabled ? " - STEAM" : " - LAN");
             KeyPreview = true;

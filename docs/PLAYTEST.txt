@@ -1,4 +1,4 @@
-FTL CO-OP   /   PUBLIC BETA   /   0.6.0-beta.11
+FTL CO-OP   /   PUBLIC BETA   /   0.6.0-beta.12
 
 This is an unofficial, unsigned Windows x64 beta. Back up your saves first.
 
@@ -29,11 +29,16 @@ keep FTL-Coop-PreviousMod in the game folder until you uninstall.
 
 For an existing installation, use Scan for installs or browse to the
 installed folder. Choose Update to keep the same edition and location.
+To move a separate beta.10 or beta.11 copy, check Install directly in
+Steam's FTL folder and click Install in Steam. Use Find separate copy
+if needed. Choose Migrate to Steam, Keep both or Cancel. Migration copies
+settings and checkpoints and removes the previous launcher and matching
+shortcuts only after verification. Choose Keep both for two-window play.
 Open game starts FTL. For a direct install, Steam's Play button works too.
 
 CONNECT
 
-1. Open CO-OP on the FTL main menu. Both players need beta.11.
+1. Open CO-OP on the FTL main menu. Both players need beta.12.
 2. For Steam, go online on separate accounts and add each other as friends.
    Both choose STEAM. One player selects HOST GAME, picks a friend in FTL
    and clicks INVITE FRIEND. Accepting the Steam invite at the co-op title

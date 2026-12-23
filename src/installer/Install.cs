@@ -66,6 +66,9 @@ namespace FtlCoop
             steam = useSteam;
             Name = Edition(steam);
             prefix = Dependency.SavePrefix(steam);
+            DirectHome = Dependency.DirectHome(steam);
+            DesktopFolder = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
+            ProgramsFolder = Environment.GetFolderPath(Environment.SpecialFolder.Programs);
             if (!Regex.IsMatch(target, @"^[a-zA-Z]:[\\/]")) throw new IOException("Choose a full local installation path.");
             Target = InstallGuard.Safe(target);
             var pins = Encoding.ASCII.GetString(Read("pins")).Split(new[] {'\r','\n'}, StringSplitOptions.RemoveEmptyEntries);

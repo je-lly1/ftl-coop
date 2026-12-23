@@ -70,7 +70,7 @@ Use 64-bit Windows, PowerShell and Visual Studio Build Tools with Roslyn and the
 .\scripts\build-launcher.ps1
 ```
 
-Output goes to `dist\v0.6.0-beta.11\FTL Co-op.exe`.
+Output goes to `dist\v0.6.0-beta.12\FTL Co-op.exe`.
 
 For the combined installer, add the Visual C++ x64 build tools and supply your own Steamworks SDK 1.65 archive from Valve.
 
@@ -78,7 +78,7 @@ For the combined installer, add the Visual C++ x64 build tools and supply your o
 .\scripts\build-installer.ps1 -SteamSdkZip 'C:\path\to\steamworks_sdk_165.zip'
 ```
 
-Output goes to `dist\private-steam\setup-0.6.0-beta.11\FTL-Coop-Setup.exe`.
+Output goes to `dist\private-steam\setup-0.6.0-beta.12\FTL-Coop-Setup.exe`.
 
 </details>
 

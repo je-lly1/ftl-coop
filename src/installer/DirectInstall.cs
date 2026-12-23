@@ -86,8 +86,7 @@ namespace FtlCoop
 
         void CheckPending()
         {
-            string home = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                "FTL Co-op", Dependency.InstallName(steam) + " Direct");
+            string home = DirectHome;
             if (File.Exists(Path.Combine(home, "backups", "restore.pending")))
                 throw new IOException("Finish the pending co-op rewind before changing this installation.");
         }
@@ -130,6 +129,8 @@ namespace FtlCoop
             CheckDirect(false);
             report("Checking for existing mods");
             original.Clear();
+            MigrationNotice = null;
+            var move = MigrateFrom == null ? null : new Migration(this,saves,backups);
             ReviewSource(Target,true);
             CheckDirect(true);
             if (RestoresMod && new DriveInfo(Path.GetPathRoot(Target)).AvailableFreeSpace < 2 * new FileInfo(RootFile(Data)).Length + 128L * 1024 * 1024)
@@ -152,10 +153,20 @@ namespace FtlCoop
                 string receipt = StageReceipt(stage);
                 report("Backing up saves and profiles");
                 string snapshot = Snapshot(saves,backups);
-                if (RestoresMod)
+                if (RestoresMod || move != null)
                 {
-                    report("Preserving the previous mod installation");
-                    InstallOverMod(stage);
+                    if (move != null && snapshot == null)
+                    {
+                        snapshot = InstallGuard.Safe(Path.Combine(backups,"Migration-" + Guid.NewGuid().ToString("N")));
+                        Directory.CreateDirectory(snapshot);
+                    }
+                    report(move == null ? "Preserving the previous mod installation" : "Migrating and verifying co-op files");
+                    CommitDirect(stage,move,snapshot);
+                    if (move != null)
+                    {
+                        report("Removing the previous launcher and its shortcuts");
+                        MigrationNotice = move.Retire();
+                    }
                     return snapshot;
                 }
                 CheckDirect(true);
