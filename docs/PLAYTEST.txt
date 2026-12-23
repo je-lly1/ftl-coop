@@ -1,4 +1,4 @@
-FTL CO-OP   /   PUBLIC BETA   /   0.6.0-beta.12
+FTL CO-OP   /   PUBLIC BETA   /   0.6.0-beta.12.1
 
 This is an unofficial, unsigned Windows x64 beta. Back up your saves first.
 
@@ -38,7 +38,7 @@ Open game starts FTL. For a direct install, Steam's Play button works too.
 
 CONNECT
 
-1. Open CO-OP on the FTL main menu. Both players need beta.12.
+1. Open CO-OP on the FTL main menu. Both players need beta.12.1.
 2. For Steam, go online on separate accounts and add each other as friends.
    Both choose STEAM. One player selects HOST GAME, picks a friend in FTL
    and clicks INVITE FRIEND. Accepting the Steam invite at the co-op title
@@ -47,7 +47,7 @@ CONNECT
    GAME and COPY PRIVATE CODE. Share the code privately. The guest copies
    it, selects the host, then clicks PASTE PRIVATE CODE AND JOIN.
    Never forward ports to the internet.
-4. The host chooses co-op difficulty and optional Veterans. Both press
+4. The host chooses co-op difficulty. Both press
    READY, then the host presses LINK GAMES. Check the lobby message if
    READY stays locked. Both games must use the same edition and build.
 
@@ -82,7 +82,7 @@ IN GAME
   active player click REVIVE ALLY. Check both balances and the 7 hull on revival.
   A powered clone bay should get a chance to restore crew first.
 
-* With Veterans on, check that both players see the same Veteran even
+* Easy has no Veterans. On Normal and Hard, verify the same Veteran appears
   when one reads an event longer. The next fight must be ordinary.
   The chance is 20% per eligible fight with a 25% scrap bonus.
 * Move the guest cursor during a jump vote. A brief interruption should

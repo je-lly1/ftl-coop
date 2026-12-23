@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.6.0-beta.12.1 - Veterans follow co-op difficulty
+
+- Easy has no Veterans. Normal and Hard automatically include them. The lobby no longer has a separate toggle.
+- The 20% chance, one-fight cooldown and 25% scrap bonus are unchanged. Existing encounters keep their saved state.
+- Update both players to beta.12.1. The installer recognizes beta.12 as an older build.
+
 ## 0.6.0-beta.12 - Migrate a separate copy to Steam
 
 - Move a separate installation into Steam, keep both or cancel. Preserve the primary campaign, profiles, game settings, launcher preferences and checkpoint history.

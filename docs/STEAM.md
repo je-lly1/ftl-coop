@@ -4,7 +4,7 @@ The standalone build defaults to LAN. The combined installer defaults to Steam f
 
 ## Signing a future Windows release
 
-The beta.12 installer and both launchers are unsigned. To sign a future release, install the Windows SDK signing tools and use a trusted code-signing certificate accessible through the current user's Windows certificate store. Pass both `-SigningThumbprint` and `-TimestampUrl` to `scripts\build-installer.ps1` along with the usual SDK path. Use the certificate thumbprint and your signing provider's RFC 3161 timestamp service. Never commit private keys or certificate passwords.
+The beta.12.1 installer and both launchers are unsigned. To sign a future release, install the Windows SDK signing tools and use a trusted code-signing certificate accessible through the current user's Windows certificate store. Pass both `-SigningThumbprint` and `-TimestampUrl` to `scripts\build-installer.ps1` along with the usual SDK path. Use the certificate thumbprint and your signing provider's RFC 3161 timestamp service. Never commit private keys or certificate passwords.
 
 The build signs and verifies each launcher before embedding its checksum, then signs and verifies Setup before computing the release checksum. It leaves Valve's runtime unchanged. Omitting both options creates the usual unsigned build. Signing identifies the publisher but cannot guarantee that SmartScreen will accept a new file. See [Microsoft's SignTool reference](https://learn.microsoft.com/en-us/windows/win32/seccrypto/signtool).
 
@@ -14,7 +14,7 @@ FTL Co-op is an unofficial mod using the Steamworks SDK and FTL App ID 212680. O
 
 ## Windows setup
 
-Use `scripts/build-installer.ps1 -SteamSdkZip <path>` for the combined playtest setup. It builds and verifies both launchers, embeds only the selected SDK redistributable, and installs that DLL solely for the Steam option. Keep the combined executable out of public LAN packages. On a clean PC beta.12 defaults to direct Steam installation. After setup, **Open game** uses Steam's Play command for a direct installation or the installed helper for a separate copy. Both open FTL with the **CO-OP** title menu. Accept invites while the co-op title screen is running.
+Use `scripts/build-installer.ps1 -SteamSdkZip <path>` for the combined playtest setup. It builds and verifies both launchers, embeds only the selected SDK redistributable, and installs that DLL solely for the Steam option. Keep the combined executable out of public LAN packages. On a clean PC beta.12.1 defaults to direct Steam installation. After setup, **Open game** uses Steam's Play command for a direct installation or the installed helper for a separate copy. Both open FTL with the **CO-OP** title menu. Accept invites while the co-op title screen is running.
 
 ## Maintainer build path
 

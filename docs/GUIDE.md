@@ -1,6 +1,6 @@
 # FTL Co-op guide
 
-[Download beta.12](https://github.com/je-lly1/ftl-coop/releases/tag/v0.6.0-beta.12) · [Move to Steam](#moving-a-separate-copy-into-steam-in-beta12) · [Revive a ship](#reviving-a-ship) · [Recover a save](#saves-and-recovery) · [Troubleshooting](#troubleshooting)
+[Download beta.12.1](https://github.com/je-lly1/ftl-coop/releases/tag/v0.6.0-beta.12.1) · [Move to Steam](#moving-a-separate-copy-into-steam-in-beta12) · [Revive a ship](#reviving-a-ship) · [Recover a save](#saves-and-recovery) · [Troubleshooting](#troubleshooting)
 
 ## Install on both PCs
 
@@ -23,14 +23,14 @@ The installer is unsigned. If antivirus blocks a file, leave it quarantined and 
 | Steam | Choose **Host Game** and invite your Steam friend. | Accept with co-op open at the title screen, or choose **Join Friend**. |
 | LAN | Choose **Host Game** and share the code privately on a trusted network. | Copy the code, select the host and click **Paste Private Code and Join**. |
 
-The host picks [co-op difficulty and Veterans](../README.md#co-op-difficulty). Both click **Ready**, then the host clicks **Link Games**.
+The host picks [co-op difficulty](../README.md#co-op-difficulty). Veterans are automatic on Normal and Hard and off on Easy. Both click **Ready**, then the host clicks **Link Games**.
 
 - **New game** — Match FTL difficulty and Advanced Edition in both hangars. The host presses **Start** first.
 - **Continue** — The host chooses **Continue** when both players have matching saves.
 
 ## Moving a separate copy into Steam in beta.12
 
-For a separate beta.10 or beta.11 copy, check **Install directly in Steam's FTL folder** and click **Install in Steam**. If needed, use **Find separate copy** to select the folder containing `FTL Co-op.exe`. Check both paths before confirming.
+For a separate beta.10, beta.11 or beta.12 copy, check **Install directly in Steam's FTL folder** and click **Install in Steam**. If needed, use **Find separate copy** to select the folder containing `FTL Co-op.exe`. Check both paths before confirming.
 
 - **Migrate to Steam** keeps your primary campaign, profile, settings and checkpoints. After verification, setup removes the old launcher, managed game files and matching shortcuts. Finish any pending rewind first. Setup stops if saves conflict.
 - **Keep both** preserves the separate copy for two-window play. Copies of the same edition share the primary save and profile.

@@ -4,7 +4,7 @@ using System.Net;
 using System.Security.Cryptography;
 
 [assembly: System.Reflection.AssemblyVersion("0.6.0.0")]
-[assembly: System.Reflection.AssemblyFileVersion("0.6.0.12")]
+[assembly: System.Reflection.AssemblyFileVersion("0.6.0.13")]
 #if COMBINED_SETUP
 [assembly: System.Reflection.AssemblyTitle("FTL Co-op Setup")]
 [assembly: System.Reflection.AssemblyProduct("FTL Co-op Setup (Public Beta)")]
@@ -20,7 +20,22 @@ namespace FtlCoop
     // The pins are compiled into the launcher. No filenames or URLs come from the lobby.
     sealed class Dependency
     {
-        public const string Version = "0.6.0-beta.12";
+        public const string Version = "0.6.0-beta.12.1";
+
+        // Sort prereleases numerically, including patch releases such as beta.12.1.
+        internal static (System.Version, int, int, int)? Release(string value)
+        {
+            var match = System.Text.RegularExpressions.Regex.Match(value ?? "",
+                @"^(\d+\.\d+\.\d+)(?:-(alpha|beta)\.(\d+)(?:\.(\d+))?)?\z");
+            System.Version version;
+            int number, patch = 0;
+            if (!match.Success || !System.Version.TryParse(match.Groups[1].Value, out version)) return null;
+            if (!match.Groups[2].Success) return (version, 2, 0, 0);
+            if (!int.TryParse(match.Groups[3].Value, out number) ||
+                (match.Groups[4].Success && !int.TryParse(match.Groups[4].Value, out patch))) return null;
+            return (version, match.Groups[2].Value == "beta" ? 1 : 0, number, patch);
+        }
+
         public static string SavePrefix(bool steam) { return steam ? "coop_steam" : "coop"; }
         public static string InstallName(bool steam) { return steam ? "FTL Co-op Steam" : "FTL Co-op LAN"; }
         internal static string DirectHome(bool steam)

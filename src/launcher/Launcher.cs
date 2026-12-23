@@ -78,8 +78,7 @@ namespace FtlCoop
         string myOffer, allyOffer, request, partner, peerTransaction;
         bool peerPending;
         int level = Rules.Normal; // the co-op difficulty, chosen by the host
-        bool veterans;
-        int SelectedRules { get { return Rules.Encode(level, veterans); } }
+        int SelectedRules { get { return Rules.Encode(level); } }
         int hostRules; // as the host chose them, when we are the guest; see Rules.Encode
         string savesNews;
         Backup chosen;
@@ -909,14 +908,12 @@ namespace FtlCoop
             var words = File.Exists(file) ? File.ReadAllText(file).Split((char[])null, StringSplitOptions.RemoveEmptyEntries) : new string[0];
             int n;
             if (words.Length > 0 && int.TryParse(words[0], out n) && n >= Rules.Easy && n <= Rules.Hard) level = n;
-            veterans = words.Length > 1 && words[1] == "1";
         }
 
-        void ChooseDifficulty(int newLevel, bool newVeterans)
+        void ChooseDifficulty(int newLevel)
         {
             level = newLevel;
-            veterans = newVeterans;
-            try { File.WriteAllText(Path.Combine(home, DifficultyFile), level + " " + (veterans ? 1 : 0)); }
+            try { File.WriteAllText(Path.Combine(home, DifficultyFile), level.ToString()); }
             catch (IOException) { } // only remembered for next time
             catch (UnauthorizedAccessException) { }
             SendRules();
@@ -1024,7 +1021,7 @@ namespace FtlCoop
                 case "RULES":
                     int value = m.Int(0), levelValue = value & 15;
                     if (!hosting && levelValue >= Rules.Easy && levelValue <= Rules.Hard &&
-                        value == Rules.Encode(levelValue, (value & 16) != 0))
+                        value == Rules.Encode(levelValue))
                     {
                         if (hostRules != value && meReady && !inGame) { meReady = false; link.Send("READY", 0); }
                         hostRules = value;
@@ -1140,11 +1137,10 @@ namespace FtlCoop
             for (int i = Rules.Easy; i <= Rules.Hard; i++)
             {
                 int n = i;
-                levels.Add(Press(Rules.Names[n], 40 + 150 * (n - 1), 84, 140, 30, () => ChooseDifficulty(n, veterans), 11));
+                levels.Add(Press(Rules.Names[n], 40 + 150 * (n - 1), 84, 140, 30, () => ChooseDifficulty(n), 11));
             }
             var effect = Say("", 40, 120, 440, 50, Look.Faint, 9.5f);
-            var vet = Add(new FtlCheck { Text = "Veterans: 20% when eligible, no streaks, +25% scrap", Font = Look.Font(10) }, 40, 178, 440, 26);
-            vet.Click += (s, e) => { if (hosting) ChooseDifficulty(level, vet.Checked); };
+            var vet = Say("", 40, 178, 440, 26, Look.Faint, 10);
 
             Window("SAVES", 20, 236, 480, 260);
             int offset = 0;
@@ -1227,9 +1223,8 @@ namespace FtlCoop
                     levels[i].On = shown != 0 && shownLevel == i + 1;
                     levels[i].Visible = shown != 0;
                 }
-                vet.Visible = shown != 0;
-                vet.Enabled = hosting;
-                vet.Checked = (shown & 16) != 0;
+                vet.Text = shown == 0 ? "" : shownLevel == Rules.Easy ? "No Veterans on Easy." :
+                    "Veterans: 20% when eligible, no streaks, +25% scrap.";
                 effect.Text = shown == 0 ? (allyHello ? "" : "The host chooses how tough enemies are.") :
                     (hosting ? "" : "The host chose this. ") + Rules.Effects[shownLevel] + " Missiles and bombs charge as usual.";
                 if (shownLevel == Rules.Easy) effect.Text = effect.Text.Replace(" Missiles and bombs charge as usual.", "");
@@ -1726,7 +1721,7 @@ namespace FtlCoop
                 {
                     string marker = Path.Combine(home, "linked-version.txt");
                     if (!File.Exists(marker) || ((File.GetAttributes(marker) & FileAttributes.ReparsePoint) == 0 &&
-                        new FileInfo(marker).Length < 64 && Regex.IsMatch(File.ReadAllText(marker), @"^[0-9.]+-(?:alpha|beta)\.\d+$")))
+                        new FileInfo(marker).Length < 64 && Regex.IsMatch(File.ReadAllText(marker), @"^[0-9.]+-(?:alpha|beta)\.\d+(?:\.\d+)?$")))
                         File.WriteAllText(marker, Dependency.Version, System.Text.Encoding.ASCII);
                 }
                 catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) { }

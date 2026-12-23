@@ -206,7 +206,7 @@ local function panel(click)
         if not click then ui.print(font or ui.TEXT,x,y,text,color or ui.WHITE) end
     end
     local function button(x,y,w,name,id,on,disabled)
-        local locked=disabled or waiting or (id>=12 and id<=16 and not canEdit)
+        local locked=disabled or waiting or (id>=12 and id<=14 and not canEdit)
         if click then
             if not locked and over(x,y,w,35) then
                 serial=serial%1000000+1
@@ -275,7 +275,10 @@ local function panel(click)
         button(76+(i-1)*155,404,147,name,11+i,active,not canEdit and not active)
     end
     label(76,458,"SHARED ENEMY",muted)
-    button(305,448,228,rules&16~=0 and "VETERANS ON" or "VETERANS OFF",16,rules&16~=0,not canEdit)
+    local selected=more.LEVELS[rules&15]
+    if not click and selected then
+        right(ui.SMALL,533,460,selected.veterans and "Veterans: 20% when eligible" or "No Veterans on Easy",muted)
+    end
     local note=unpackText(box,PEER+18,13)
     local hint
     if rules~=0 then
@@ -284,7 +287,7 @@ local function panel(click)
         hint=({"Shared enemy +30% hull. Flagship +50%.",
             "Hull +50%, guns +10%, shields +15%. Flagship +75% hull.",
             "Hull +75%, guns +20%, shields +30%. Flagship x2 hull."})[level]
-        if over(305,448,228,35) then
+        if selected and selected.veterans and over(305,448,228,35) then
             hint="20% when eligible. No consecutive Veterans. +25% scrap."
         end
     end
@@ -371,7 +374,7 @@ local function draw()
     end
     local rules=math.tointeger(box[more.SETTINGS]) or 0
     local level=rules&0x100~=0 and more.LEVELS[rules&15]
-    local mode="Shared enemy"..(rules&16~=0 and " + Veterans" or "")
+    local mode="Shared enemy"..(level and level.veterans and " + Veterans" or "")
     ui.print(ui.TEXT,79,345,level and mode.."   /   "..level.name or "Waiting for host settings",cyan)
     local line1,line2
     if not p then

@@ -16,6 +16,9 @@ namespace FtlCoop
         const string Steam11 = "DA0990C3FDE5AD85B9CB9F880A0778595A8FBD3DA4C84BA6A5FDC5419A3C8C42";
         const string Lan11 = "D8BB9B7CE43E6903AE9A525B362705FFC3021B1087F26A89F258F401ED582098";
 
+        const string Steam12 = "9EBDDA27E8871CF2B7F205604A4C3C017D7DD15F1EB56BB89E90EEECA76D5B57";
+        const string Lan12 = "EC357BD2F565AEFFD7B523202B65114215AD083C85105B4B4D7A9EC630AF7B8D";
+
         // Do not rely on a product version string to authorize removing an older launcher.
         string CheckMigrationSource()
         {
@@ -26,7 +29,8 @@ namespace FtlCoop
                 !Same(RootFile(Marker), Receipt(File.ReadAllText(source))))
                 throw new IOException("Select an existing separate FTL Co-op installation with its original setup receipt.");
             string hash = FileDigest(Launcher);
-            if (hash != (steam ? Steam10 : Lan10) && hash != (steam ? Steam11 : Lan11) && hash != Digest(payload[Exe]))
+            if (hash != (steam ? Steam10 : Lan10) && hash != (steam ? Steam11 : Lan11) &&
+                hash != (steam ? Steam12 : Lan12) && hash != Digest(payload[Exe]))
                 throw new IOException("Unrecognized launcher. Choose Keep both or repair the separate copy before moving it.");
             if (!InstallGuard.Matches(RootFile("game"), prefix))
                 throw new IOException("The separate game files changed. Repair that copy or choose Keep both.");

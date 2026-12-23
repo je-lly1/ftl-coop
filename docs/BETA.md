@@ -1,5 +1,11 @@
 # Beta candidate validation
 
+## Public beta.12.1
+
+- Two muted 1280×720 games on a local connection used a simulated invitation. Old preferences that enabled Veterans on Easy and disabled them on Normal were ignored. Both lobbies showed the host’s Hard setting and both games reached the hangar. Live two-PC Steam play remains untested for this patch.
+- Updates from beta.12 passed for separate and direct Steam and LAN installations. The migration test also verified the archived sector 4 campaign with the save reader.
+- Gameplay tests cover all three difficulties, the old toggle position, Veteran cooldown and bonus scrap.
+
 ## Public beta.12
 
 - The packaged installer migrated separate beta.10 Steam and LAN installations to disposable Steam folders. Tests covered conflicting saves, unfinished rewinds, rollback after a locked settings file, matching shortcuts, and keeping both copies.

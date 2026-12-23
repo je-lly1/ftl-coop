@@ -25,7 +25,7 @@ namespace FtlCoop
     static class SessionInfo
     {
         // HELLO also carries file manifests. Only display a strictly bounded version and edition.
-        static readonly Regex Prefix = new Regex(@"^[0-9]{1,3}/([0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}-(?:alpha|beta)\.[0-9]{1,4})/(coop(?:_fleet)?(?:_steam)?)/");
+        static readonly Regex Prefix = new Regex(@"^[0-9]{1,3}/([0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}-(?:alpha|beta)\.[0-9]{1,4}(?:\.[0-9]{1,4})?)/(coop(?:_fleet)?(?:_steam)?)/");
         public static string Label(string data)
         {
             var m = Prefix.Match(data ?? "");
@@ -99,9 +99,10 @@ namespace FtlCoop
             var mine = a.Groups[1].Value;
             var theirs = b.Groups[1].Value;
             if (mine == theirs) return "Game files differ. Repair both copies with the same installer and matching FTL files.";
-            var x = new Version(mine.Replace("-beta.", ".").Replace("-alpha.", "."));
-            var y = new Version(theirs.Replace("-beta.", ".").Replace("-alpha.", "."));
-            return (x < y ? "Your PC" : "Your ally's PC") + " has the older build. Close both launchers and use the same installer.";
+            var x = Dependency.Release(mine);
+            var y = Dependency.Release(theirs);
+            if (!x.HasValue || !y.HasValue) return "Use the same installer on both PCs.";
+            return (x.Value.CompareTo(y.Value) < 0 ? "Your PC" : "Your ally's PC") + " has the older build. Close both launchers and use the same installer.";
         }
         public static string Advice(int warning)
         {

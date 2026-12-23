@@ -104,27 +104,14 @@ namespace FtlCoop
 
         internal string InstalledVersion { get; private set; }
 
-        // Early alphas reused a file version. Compare the product release and
-        // prerelease number numerically, without loading any installed code.
-        static (Version, int, int)? Release(string value)
-        {
-            var match = Regex.Match(value ?? "", @"^(\d+\.\d+\.\d+)(?:-(alpha|beta)\.(\d+))?$");
-            Version version;
-            int number;
-            if (!match.Success || !Version.TryParse(match.Groups[1].Value, out version)) return null;
-            if (!match.Groups[2].Success) return (version, 2, 0);
-            if (!int.TryParse(match.Groups[3].Value, out number)) return null;
-            return (version, match.Groups[2].Value == "beta" ? 1 : 0, number);
-        }
-
         string MaintenanceAction(string file, string fallback)
         {
             InstalledVersion = null;
             if (!File.Exists(file)) return fallback;
             RejectLink(file);
             var info = FileVersionInfo.GetVersionInfo(file);
-            var installed = Release(info.ProductVersion);
-            var offered = Release(Dependency.Version);
+            var installed = Dependency.Release(info.ProductVersion);
+            var offered = Dependency.Release(Dependency.Version);
             if (info.ProductName != Name || installed == null || offered == null) return fallback;
             InstalledVersion = info.ProductVersion;
             int comparison = installed.Value.CompareTo(offered.Value);

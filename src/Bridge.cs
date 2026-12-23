@@ -56,7 +56,7 @@ namespace FtlCoop
             "Enemies: 75% more hull, weapons 20% and shields 30% faster, a shield layer more from sector 5, one more boarder. Flagship: twice the hull.",
         };
 
-        public static int Encode(int level, bool veterans) { return level | (veterans ? 16 : 0) | 256; }
+        public static int Encode(int level) { return level | 256; }
     }
 
     sealed class GameMailbox : IDisposable
@@ -487,7 +487,7 @@ namespace FtlCoop
         public volatile int Sector, Beacon, Balance, Hull, Paused, NativeLevel, Advanced, Jump, Vote;
         public volatile int Ping = -1;
         /// <summary>
-        /// The host's co-op difficulty for its game: level (1 easy, 2 normal, 3 hard) | 16 for veteran enemies | 256.
+        /// The host's co-op difficulty for its game: level (1 easy, 2 normal, 3 hard) | 256.
         /// 0 leaves it to the game. The guest's game takes the host's from its frame.
         /// </summary>
         public volatile int Settings;

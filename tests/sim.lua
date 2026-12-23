@@ -1539,7 +1539,7 @@ end
 do -- Normal
     local a, b = pair(); a.box[SETTINGS] = 256 | 2
     a:start(30, true); b:start(10, true); settle(a, b)
-    check("host status", a.status, "CO-OP: linked, 0 ms, Normal co-op"); check("guest status", b.status, "CO-OP: linked, 0 ms, Normal co-op")
+    check("host status", a.status, "CO-OP: linked, 0 ms, Normal co-op with veterans"); check("guest status", b.status, "CO-OP: linked, 0 ms, Normal co-op with veterans")
     meet(a, b, "PIRATE", 12)
     check("not after jumping alone", a:hull() .. "/" .. b:hull(), "12.0/12.0")
     arrive(a, b); meet(a, b, "PIRATE", 12)
@@ -1679,7 +1679,7 @@ end
 
 do -- Force every eligible roll to succeed to isolate the one-fight cooldown.
     local a,b = pair()
-    a.box[SETTINGS] = 256 | 2 | 16
+    a.box[SETTINGS] = 256 | 2
     a:start(30,true); b:start(10,true); settle(a,b); arrive(a,b)
     local function veteran(g)
         local boost = g.env.FtlCoop.state.encounter.boost
@@ -1716,8 +1716,21 @@ do -- The shared wallet still includes each player's own reward.
     check("shared reward balance",a:scrap(),b:scrap())
 end
 
+-- Difficulty alone decides eligibility, even with an old Easy + Veterans setting.
+for _,word in ipairs{257,273,258,259} do
+    local a,b=pair()
+    a.box[SETTINGS]=word
+    a:start(30,true); b:start(10,true); settle(a,b); arrive(a,b)
+    for _,g in ipairs{a,b} do g.env.FtlCoop.more.VETERAN_ONE_IN=1 end
+    meet(a,b,"PIRATE",12)
+    for _,g in ipairs{a,b} do
+        local boost=g.env.FtlCoop.state.encounter.boost
+        check("Veterans follow level "..word,not not boost.vet,(word & 15)~=1)
+    end
+end
+
 do -- veterans: the same ones in both games, labelled, and they pay a quarter more
-    local a, b = pair(); a.box[SETTINGS] = 256 | 2 | 16
+    local a, b = pair(); a.box[SETTINGS] = 256 | 2
     a:start(30, true); b:start(10, true); settle(a, b); arrive(a, b)
     local veterans = 0
     for _ = 1, 30 do
@@ -2077,10 +2090,16 @@ do -- In-game lobby and linked hangar
         command(440,420,14)
         a:press(170,465);draw()
         check("shared enemy is fixed",box[at+2],0)
-        box[PEER+2]=259
-        command(375,465,16)
-        box[PEER+2]=275;draw()
-        check("shared veterans on",a.texts["VETERANS ON"],true)
+        box[PEER+2]=257;draw()
+        check("Easy excludes Veterans",a.texts["No Veterans on Easy"],true)
+        box[PEER+2]=258;draw()
+        check("Normal includes Veterans",a.texts["Veterans: 20% when eligible"],true)
+        box[PEER+2]=259;draw()
+        a:press(375,465);draw()
+        check("no veteran toggle",box[at+2],0)
+        check("Hard includes Veterans",a.texts["Veterans: 20% when eligible"],true)
+        check("Veteran details on hover",anyText(a,"No consecutive Veterans"),true)
+        a:hover(777,16);draw()
         check("hard preview",anyText(a,"shields +30%"),true)
         command(404,207,3)
         box[PEER+1]=4
@@ -2129,7 +2148,7 @@ do -- In-game lobby and linked hangar
         a:press(150,418);draw()
         check("guest cannot edit rules",box[at+2],0)
         check("guest sees lock",anyText(a,"LOCKED"),true)
-        check("guest sees host setting",a.texts["VETERANS ON"],true)
+        check("guest sees host setting",a.texts["Veterans: 20% when eligible"],true)
         check("guest seat",a.texts["GUEST"],true)
         check("host seat",a.texts["HOST"],true)
         a:press(150,335);draw()
@@ -2204,7 +2223,7 @@ do -- In-game lobby and linked hangar
         check("title button",menu(a)["CO-OP"],true)
         check("open lobby",a:press(135,82),PREEMPT)
         check("ordinary title inputs",a:press(1070,365),CONTINUE)
-        check("co-op rules in lobby",menu(a)["Shared enemy   /   NORMAL"],true)
+        check("co-op rules in lobby",menu(a)["Shared enemy + Veterans   /   NORMAL"],true)
         a:press(155,478); settle(a,b)
         check("guest sees host ready",menu(b)["ALLY READY"],true)
         b:press(135,82); b:press(155,478); settle(a,b)
@@ -2235,7 +2254,7 @@ end
 do -- A one-sided Veteran also protects the ally's next hostile encounter.
     for first = 1, 2 do
         local a,b = pair()
-        a.box[SETTINGS] = 256 | 2 | 16
+        a.box[SETTINGS] = 256 | 2
         a:start(30,true); b:start(10,true); settle(a,b)
         for _,g in ipairs{a,b} do g.env.FtlCoop.more.VETERAN_ONE_IN = 1 end
         local p,q = first == 1 and a or b, first == 1 and b or a

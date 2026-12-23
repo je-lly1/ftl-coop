@@ -2278,14 +2278,14 @@ end
 -- meets alone stays as it is. Both games change the same enemy the same way when they build it,
 -- so the shared hull and systems still add up. The change is noted in the run's variables, so an
 -- enemy that comes back from a saved game gets its faster weapons and shields back.
--- With veteran enemies on, about one eligible shared fight in five has a stronger enemy that pays more.
+-- Normal and Hard roll a Veteran in one in five eligible shared fights.
 ---------------------------------------------------------------------------------------
-more.SETTINGS = 2103 -- written by the bridge: level | veterans << 4 | 0x100
+more.SETTINGS = 2103 -- written by the bridge: level | 0x100
 more.RULES, more.FTL_LEVEL = 2026, 2027 -- in a frame: the host's settings, and the sender's FTL difficulty + 1
 more.LEVELS = {
     {name = "EASY", hull = 0.30, flagship = 0.50, weapons = 0, shields = 0},
-    {name = "NORMAL", hull = 0.50, flagship = 0.75, weapons = 0.10, shields = 0.15},
-    {name = "HARD", hull = 0.75, flagship = 1.00, weapons = 0.20, shields = 0.30, layerFrom = 5, boarder = true},
+    {name = "NORMAL", veterans = true, hull = 0.50, flagship = 0.75, weapons = 0.10, shields = 0.15},
+    {name = "HARD", veterans = true, hull = 0.75, flagship = 1.00, weapons = 0.20, shields = 0.30, layerFrom = 5, boarder = true},
 }
 more.FTL_LEVELS = {[0] = "EASY", "NORMAL", "HARD"}
 more.VETERAN_ONE_IN, more.VETERAN_SCRAP, more.VETERAN_PAY_TIME = 5, 0.25, 30
@@ -2459,7 +2459,7 @@ function more.toughen(key, enemy, fight)
     local vet
     local lock = math.tointeger(vars.coop_vet_lock) or 0
     local blocked = lock > 0 and lock ~= fight or lock == -fight
-    if state.rules & 0x10 ~= 0 and not boss and not blocked and key % more.VETERAN_ONE_IN == 0 then
+    if level.veterans and not boss and not blocked and key % more.VETERAN_ONE_IN == 0 then
         -- The same pick in both games; what the enemy lacks moves on to the next
         local first = key // more.VETERAN_ONE_IN % 3
         for k = 0, 2 do
@@ -2531,7 +2531,7 @@ end
 
 function more.levelText()
     local level = more.level()
-    return level and ", " .. level.name:sub(1, 1) .. level.name:sub(2):lower() .. " co-op" .. ((state.rules or 0) & 0x10 ~= 0 and " with veterans" or "") or ""
+    return level and ", " .. level.name:sub(1, 1) .. level.name:sub(2):lower() .. " co-op" .. (level.veterans and " with veterans" or "") or ""
 end
 
 ---------------------------------------------------------------------------------------

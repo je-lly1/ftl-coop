@@ -24,10 +24,10 @@ Close both games first. Use a clean game folder as input and keep `instances` fo
 
 ```powershell
 .\scripts\setup.ps1 -Ftl 'C:\path\to\FTL' -Download
-.\scripts\play-local.ps1 -Level 2 -Veterans
+.\scripts\play-local.ps1 -Level 2
 ```
 
-Omit `-Download` to use verified files already in `downloads`. Levels 1–3 select Easy, Normal and Hard. Omit `-Veterans` to disable Veterans. For CLI setup, pass `--mod bin` to use the assembled `bin\coop.lua`.
+Omit `-Download` to use verified files already in `downloads`. Levels 1–3 select Easy, Normal and Hard. Normal and Hard include Veterans. Easy has none. For CLI setup, pass `--mod bin` to use the assembled `bin\coop.lua`.
 
 ## How synchronization works
 

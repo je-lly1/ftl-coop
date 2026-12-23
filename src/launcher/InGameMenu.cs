@@ -235,9 +235,9 @@ namespace FtlCoop
                 return;
             }
             if (link != null && !hosting) return;
-            if (((action >= 12 && action <= 14) || action == 16) && !meReady && !allyReady)
+            if (action >= 12 && action <= 14 && !meReady && !allyReady)
             {
-                ChooseDifficulty(action <= 14 ? action-11 : level, action==16 ? !veterans : veterans);
+                ChooseDifficulty(action - 11);
                 return;
             }
             if (hosting) return;

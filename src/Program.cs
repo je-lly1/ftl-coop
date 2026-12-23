@@ -15,12 +15,12 @@ namespace FtlCoop
 
   FtlCoop dependencies --out <folder> [--ftl <game>] [--download]
   FtlCoop setup --ftl <FTL folder> --hyperspace <zip> [--rollback <bps>] --mod <assembled script folder, normally bin> --out <folder>
-  FtlCoop host  --game <FTL copy> [--port 47700] [--lan | --steam | --steam-local] [--level 1|2|3] [--veterans]
+  FtlCoop host  --game <FTL copy> [--port 47700] [--lan | --steam | --steam-local] [--level 1|2|3]
   FtlCoop join  --game <FTL copy> [--address 127.0.0.1] [--port 47700]
   FtlCoop join  --game <FTL copy> --steam <host's Steam ID> | --steam-local
 
 host only accepts connections from this PC unless --lan is given. --level sets the co-op difficulty:
-1 easy, 2 normal, 3 hard; without it enemies are as in the normal game.
+1 easy, 2 normal, 3 hard. Normal and Hard include Veterans. Omit --level for vanilla enemies.
 --steam links through Steam's relays; the host accepts Steam friends only. --steam-local uses Steam's
 connections over this PC's loopback address, to test the Steam path with two games on one PC.
 Steam transport requires the Steam edition and its matching Steam runtime.";
@@ -89,7 +89,7 @@ Steam transport requires the Steam edition and its matching Steam runtime.";
                     }
                     int level = int.Parse(Get(o, "level", "0"));
                     if (level < 0 || level > 3) throw new ArgumentException("--level must be 1, 2 or 3");
-                    if (level > 0) bridge.Settings = Rules.Encode(level, o.ContainsKey("veterans"));
+                    if (level > 0) bridge.Settings = Rules.Encode(level);
                     ReportRate(bridge);
                     try { bridge.Run(); }
                     finally { Steam.Stop(); }

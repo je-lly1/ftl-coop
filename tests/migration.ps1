@@ -10,7 +10,11 @@ $root=Split-Path $PSScriptRoot
 $lab=Join-Path $root ('bin\migration-test-'+[guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory $lab|Out-Null
 Write-Host $lab
-if((Get-FileHash -LiteralPath $Previous).Hash -ne 'AB2C8D15C9359D3D649C8802DEE587772A141BC368F62D64E6C8FF4166EB2A9D'){throw 'Use the public beta.10 installer'}
+$published=@(
+    'AB2C8D15C9359D3D649C8802DEE587772A141BC368F62D64E6C8FF4166EB2A9D' # beta.10
+    '4FE003B0A978251BB3B87E4C63F3F81BD0C75ABEC1564036FD4B344BA0F1BEB7' # beta.12
+)
+if((Get-FileHash -LiteralPath $Previous).Hash -notin $published){throw 'Use the public beta.10 or beta.12 installer'}
 $old=[Reflection.Assembly]::Load([IO.File]::ReadAllBytes($Previous)).GetType('FtlCoop.Install',$true)
 $asm=[Reflection.Assembly]::Load([IO.File]::ReadAllBytes($Current))
 $eng=$asm.GetType('FtlCoop.Install',$true)

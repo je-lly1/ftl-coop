@@ -149,7 +149,13 @@ namespace FtlCoop
             Check(!notice.Changed("new","next") && notice.Changed("next","next"));
             string v9 = "8/0.6.0-beta.9/coop_steam/PrivateName", v10 = "8/0.6.0-beta.10/coop_steam/files";
             string prototype = "10/0.7.0-alpha.4/coop_fleet_steam/files";
-            Check(Rules.Encode(2,false) == 258 && Rules.Encode(2,true) == 274);
+            Check(Rules.Encode(1) == 257 && Rules.Encode(2) == 258 && Rules.Encode(3) == 259);
+            string v12 = v10.Replace("beta.10", "beta.12"), patch = v10.Replace("beta.10", "beta.12.1");
+            Check(SessionInfo.Label(patch) == "0.6.0-beta.12.1 Steam");
+            Check(SessionInfo.Compare(v12, patch, 1, 1) == Compatibility.Release);
+            Check(SessionInfo.Guidance(v12,patch).StartsWith("Your PC") && SessionInfo.Guidance(patch,v12).StartsWith("Your ally"));
+            Check(SessionInfo.Guidance(patch,v10.Replace("beta.10","beta.13")).StartsWith("Your PC"));
+            Check(SessionInfo.Label(patch.Replace(".12.1/",".12.1.2/")) == "unknown");
             Check(SessionInfo.Label(prototype) == "0.7.0-alpha.4 Steam");
             Check(SessionInfo.Guidance(prototype, v10).Contains("Fleet Combat"));
             Check(SessionInfo.Label(v9) == "0.6.0-beta.9 Steam" && SessionInfo.Label("8/PrivateName/coop/") == "unknown");
