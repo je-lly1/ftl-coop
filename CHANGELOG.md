@@ -1,9 +1,10 @@
 # Changelog
 
-## 0.6.0-beta.11 (unreleased)
+## 0.6.0-beta.11 - in-game lobby and Steam installation
 
 - Host, join, invite Steam friends and choose co-op difficulty from FTL's main menu. Link both games to start or continue together.
 - Default to direct Steam installation on clean systems. Detect existing installs and offer Update or Uninstall. Back up saves and profiles before changing a direct install.
+- Ask before installing over detected Hyperspace or Multiverse files. Keep existing scripts and restore the previous mod files when uninstalling a direct installation.
 - Explain lobby mismatches, compare unpacked game data when archives differ and rebuild separate game copies on Repair.
 - Resize the desktop helper by dragging an edge or corner. Use the tray for diagnostics.
 - Retry an interrupted jump after checking the selected beacon again. Log the reason for retries and manual confirmation.
