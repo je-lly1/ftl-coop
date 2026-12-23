@@ -1,5 +1,12 @@
 # Beta candidate validation
 
+## Public beta.12
+
+- The packaged installer migrated separate beta.10 Steam and LAN installations to disposable Steam folders. Tests covered conflicting saves, unfinished rewinds, rollback after a locked settings file, matching shortcuts, and keeping both copies.
+- Two windowed 1280×720 games continued a paired sector 4 campaign at beacon 21. They defeated the Auto-Scout, repaired both ships at a store, voted for the Zoltan Homeworlds and saved during a Mantis Scout fight at beacon 25. The guest rejoined first after a full restart. Both completed the fight and reached sector 5, beacon 26 with 510 shared scrap. The final saves had matching checkpoint IDs.
+- FTL logged 22 profile-save warnings per player across the two linked sessions. Each player also had 22 completed profile file replacements. Both final profiles matched their respective backups. No progress loss was observed.
+- This test used isolated save names and a local loopback helper with the migrated game binaries. It did not exercise automatic launcher startup or live Steam networking between PCs.
+
 ## Public beta.11
 
 - Two windowed FTL copies opened the in-game lobby, changed difficulty and Veterans, joined, readied and reached the hangar. Test pairs included 1920×1080 with 1280×720, 2560×1415 with 1600×900, and 1440×900 with 1366×768. Windows limited the height of the 1440p window. The test used 125% Windows scaling and a guest in 100% DPI compatibility mode. Desktop launcher sizing checks also covered 150% and 200%.

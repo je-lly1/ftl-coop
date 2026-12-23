@@ -4,7 +4,7 @@
 
 Heya! Ever since I started playing FTL, I’ve wondered what it’d be like to play a co-op run with a friend. So I built (okay, vibeslopped) this mod for exactly two players. Balance is still a bit muddy, so I’d love to hear your ideas!
 
-**[Download the Windows installer](https://github.com/je-lly1/ftl-coop/releases/download/v0.6.0-beta.11/FTL-Coop-Setup.exe)** · [SHA-256](https://github.com/je-lly1/ftl-coop/releases/download/v0.6.0-beta.11/FTL-Coop-Setup.exe.sha256) · [Release notes](https://github.com/je-lly1/ftl-coop/releases/tag/v0.6.0-beta.11)
+**[Download the Windows installer](https://github.com/je-lly1/ftl-coop/releases/download/v0.6.0-beta.12/FTL-Coop-Setup.exe)** · [SHA-256](https://github.com/je-lly1/ftl-coop/releases/download/v0.6.0-beta.12/FTL-Coop-Setup.exe.sha256) · [Release notes](https://github.com/je-lly1/ftl-coop/releases/tag/v0.6.0-beta.12)
 
 > [!WARNING]
 > The installer and launchers are unsigned. SmartScreen may show “Windows protected your PC.” A player also reported a Trojan alert on beta.10. We couldn’t confirm which file triggered it. If antivirus flags a file, stop and leave it quarantined. Keep protection enabled and [check the security guide](SECURITY.md#windows-installer).
@@ -44,9 +44,9 @@ Missiles and bombs always charge at their usual speed.
 
 Turn on **Veterans** for a 20% chance of a tougher opponent in eligible shared fights. The fight after a Veteran is always ordinary. Look for **VETERAN** next to **TARGET**. A veteran gets an extra shield layer, two extra bars of engine power or an upgraded weapon. Beating one pays **25% more scrap**.
 
-## How to play beta.11
+## How to play beta.12
 
-1. Both players need FTL on Steam. Close FTL and its co-op helper, run the same installer and choose the same edition. **Update** keeps an existing installation. New installs default to Steam’s FTL folder. Uncheck direct installation to keep a separate copy.
+1. Both players need FTL on Steam. Close FTL and its co-op helper, run the same installer and choose the same edition. **Update** keeps an existing installation. New installs default to Steam’s FTL folder. Uncheck direct installation to keep a separate copy. To move an older copy, follow the [Steam migration guide](docs/GUIDE.md#moving-a-separate-copy-into-steam-in-beta12).
 2. Click **Open game**, then **CO-OP** on FTL’s main menu. For **Steam**, host and invite your friend while they’re on the co-op title screen. For **LAN**, host and send the private code to your friend so they can select you and join.
 3. The host picks co-op difficulty and Veterans. Both click **Ready**, then the host clicks **Link Games**. If you have matching saves, the host can choose **Continue**.
 4. For a new run, match **FTL difficulty** and **Advanced Edition** in both hangars. The host presses **Start** first.

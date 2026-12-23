@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.6.0-beta.12 (unreleased)
+## 0.6.0-beta.12 - Migrate a separate copy to Steam
 
 - Move a separate installation into Steam, keep both or cancel. Preserve the primary campaign, profiles, game settings, launcher preferences and checkpoint history.
 - Back up replaced settings and stop on conflicting progress or a pending rewind. Retire the old launcher and matching shortcuts only after the Steam copy passes verification.
