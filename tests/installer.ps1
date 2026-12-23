@@ -1,12 +1,13 @@
 # Exercise the exact packaged setup engine in unique temporary directories.
-# FTL and beta.2 launchers are read only. No real shortcuts, saves or Steam sessions.
+# FTL is read only. No real shortcuts, saves or Steam sessions.
 param([Parameter(Mandatory=$true)][string]$Ftl,[Parameter(Mandatory=$true)][string]$Cache,
-      [string]$Beta2Dist = '', [switch]$FreshCache)
+      [string]$Beta2Dist = '', [switch]$FreshCache, [string]$TestEngine, [string]$Lan, [string]$SteamBuild)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot
 $version = & "$root\scripts\version.ps1"
 $dist = "$root\dist"
 $setup = "$dist\private-steam\setup-$version\FTL-Coop-Setup.exe"
+if ($TestEngine) { $setup = $TestEngine }
 $lab = Join-Path $root ('bin\test-setup-' + [guid]::NewGuid().ToString('N'))
 $source = @("$Ftl\FTLGame.exe","$Ftl\ftl.dat")
 $original = (Get-FileHash -LiteralPath $source).Hash
@@ -15,6 +16,8 @@ Add-Type -AssemblyName System.IO.Compression
 $asm = [Reflection.Assembly]::Load([IO.File]::ReadAllBytes($setup))
 $engine = $asm.GetType('FtlCoop.Install',$true)
 $guard = $asm.GetType('FtlCoop.InstallGuard',$true)
+$detect = $engine.GetMethod('Detect',[Reflection.BindingFlags]'Static,NonPublic')
+$find = $engine.GetMethod('FindCopies',[Reflection.BindingFlags]'Static,NonPublic')
 $flags = [Reflection.BindingFlags]'NonPublic,Instance'
 $consent = [Func[string,bool]]{param($patch) return [bool]$FreshCache}
 $deny = [Func[string,bool]]{param($patch) return $false}
@@ -45,7 +48,8 @@ foreach ($steam in $true,$false) {
     $base = if ($steam) { "$dist\private-steam" } else { $dist }
     $target = "$lab\$prefix"
     $exe = "$target\FTL Co-op.exe"
-    $pin = (Get-FileHash -LiteralPath "$base\v$version\FTL Co-op.exe").Hash
+    $package = if ($TestEngine) { if ($steam) { $SteamBuild } else { $Lan } } else { "$base\v$version" }
+    $pin = (Get-FileHash -LiteralPath "$package\FTL Co-op.exe").Hash
     $plan = New-SetupPlan $steam $target
     if ((Invoke-SetupStep $plan State) -ne 'Install') {throw 'New install not recognized'}
     Assert-Blocked { Invoke-SetupStep $plan Apply @($Ftl,"$lab\missing",$deny,'Install',$report) } 'cancel'
@@ -54,10 +58,15 @@ foreach ($steam in $true,$false) {
     if ((Get-FileHash -LiteralPath $exe).Hash -ne $pin -or !$guard::Matches("$target\game",$prefix)) { throw 'Install failed' }
     if ((Test-Path -LiteralPath "$target\steam_api64.dll") -ne $steam) {throw 'Wrong runtime selection'}
     if ($steam -and (Get-FileHash -LiteralPath "$target\steam_api64.dll").Hash -ne 'E6D9BAFB9A41E42FBA7B21553DB49F8719027AF3F0DEB23FF86CFC44D60E776D') {throw 'Steam runtime mismatch'}
+    $found = $find.Invoke($null,(,[object][string[]]@($unknown,$Ftl,$target,"$target\",$target.ToUpperInvariant())))
+    if ($found.Count -ne 1 -or $engine.GetProperty('InPlace',$flags).GetValue($found[0]) -or
+        $engine.GetProperty('SteamEdition',$flags).GetValue($found[0]) -ne $steam -or
+        (Invoke-SetupStep $found[0] State) -ne 'Repair') { throw 'Reopen and deduplicate failed' }
     $opposite = New-SetupPlan (!$steam) $target
     Assert-Blocked { Invoke-SetupStep $opposite State } 'edition|separate LAN'
     $null = New-Item -ItemType Directory -Path "$target\backups"
     [IO.File]::WriteAllText("$target\backups\restore.pending",'test')
+    if ($detect.Invoke($null,@($target))) { throw 'Rewind pending at discovery' }
     Assert-Blocked { Invoke-SetupStep $plan State } 'pending'
     Assert-Blocked { Invoke-SetupStep $plan Remove } 'pending'
     [IO.File]::Delete("$target\backups\restore.pending")
@@ -80,6 +89,15 @@ foreach ($steam in $true,$false) {
         Invoke-SetupStep $plan Apply @($Ftl,"$lab\missing",$deny,'Update',$report)
         if ((Get-FileHash -LiteralPath $exe).Hash -ne $pin) {throw 'Upgrade failed'}
     }
+    # The beta installer must reject an experimental profile, even if its launcher is present.
+    $saveName = "$target\game\save-name.txt"
+    $originalPrefix = [IO.File]::ReadAllBytes($saveName)
+    try {
+        [IO.File]::WriteAllText($saveName, $(if ($steam) { 'coop_fleet_steam' } else { 'coop_fleet' }))
+        $refused = $false
+        try { Invoke-SetupStep $plan State } catch { $refused = $_.Exception.ToString() -match 'Another edition' }
+        if (!$refused) { throw 'Experimental save profile was not protected' }
+    } finally { [IO.File]::WriteAllBytes($saveName,$originalPrefix) }
     if ((Invoke-SetupStep $plan State) -ne 'Repair') {throw 'Repair detection failed'}
     # Model an older, intact copy after Steam fixed the original in the same folder.
     $archive = "$target\game\ftl.dat"
@@ -129,6 +147,7 @@ foreach ($steam in $true,$false) {
         [IO.File]::ReadAllText("$target\network.txt") -ne 'keep' -or [IO.File]::ReadAllText("$target\PLAYTEST.txt") -ne 'modified') {
         throw 'Selective removal failed'
     }
+    if ($detect.Invoke($null,@($target))) { throw 'Leftovers detected as an active install' }
     if ((Invoke-SetupStep $plan State) -ne 'Reinstall') { throw 'Residual install folder not recognized' }
     Write-Host "$prefix passed install, cancellation, edition isolation, pending restore, locked-file rollback, maintenance and selective removal."
 }

@@ -1,4 +1,4 @@
-FTL CO-OP   /   PUBLIC BETA   /   0.6.0-beta.10
+FTL CO-OP   /   PUBLIC BETA   /   0.6.0-beta.11
 
 This is an unofficial, unsigned Windows x64 beta. Back up your saves first.
 
@@ -12,36 +12,40 @@ If you have a standalone ZIP, extract the entire archive on both PCs.
 Run FTL Co-op.exe, choose your Steam FTL folder and a separate empty
 destination, then click Install. Skip the installer step below.
 
-For the installer, run FTL-Coop-Setup.exe on both PCs.
-Choose the same edition and check the folder paths. For an earlier Steam test build, select its existing folder
-(FTL Co-op Steam (Private) by default). A matching beta.2 through beta.9 installation shows Update. A fresh PC shows
-Install. Keep the destination separate from the original game. Allow 1 GB
-per game copy. Confirm the verified downloads if prompted. Use the Start
-menu shortcut or click Open launcher after setup. No SDK is needed.
+Run FTL-Coop-Setup.exe on both PCs and choose the same edition.
+Fresh installs default to Steam friends in the original Steam FTL folder.
+Confirm the folder and allow verified downloads if needed. No SDK is needed.
 
-STEAM FRIENDS
+Direct installation replaces FTLGame.exe and ftl.dat. Setup first copies
+saves and profiles to %LOCALAPPDATA%\FTL Co-op\Save backups. To keep the
+original game files or play in two windows, uncheck direct installation
+and choose a separate folder. Allow 1 GB per game copy.
 
-1. Use separate Steam accounts. Sign in online and be Steam friends.
-   Try two different networks. Your Steam activity may show FTL.
-2. Choose a nickname. Use Refresh to rescan the list of hosts.
-   Both choose Steam. A clicks Host on Steam. B selects A under JOIN A
-   GAME in the launcher. Check both names, Same version and ping. Friends
-   may take a few seconds to appear. Check both are visible as playing FTL.
-3. A sets the co-op difficulty. This is separate from FTL difficulty in
-   the hangar. B should see it. Both click Ready. A clicks Launch.
-   Each PC should open one FTL window. Leave the tray launchers running.
+For an existing installation, use Scan for installs or browse to the
+installed folder. Choose Update to keep the same edition and location.
+Open game starts FTL. For a direct install, Steam's Play button works too.
 
-LAN / LOCAL
+CONNECT
 
-Use a trusted private network. Both choose Home network. A clicks Host a
-game and Copy private invite. B selects A or enters the host address and
-pastes the private invite. Never forward ports to the internet. Both click
-Ready and A clicks Launch. Two windows is also available on one computer.
+1. Open CO-OP on the FTL main menu. Both players need beta.11.
+2. For Steam, go online on separate accounts and add each other as friends.
+   Both choose STEAM. One player selects HOST GAME, picks a friend in FTL
+   and clicks INVITE FRIEND. Accepting the Steam invite at the co-op title
+   screen joins the lobby. You can also select the host and use JOIN FRIEND.
+3. For LAN, choose LAN on a trusted private network. The host selects HOST
+   GAME and COPY PRIVATE CODE. Share the code privately. The guest copies
+   it, selects the host, then clicks PASTE PRIVATE CODE AND JOIN.
+   Never forward ports to the internet.
+4. The host chooses co-op difficulty and optional Veterans. Both press
+   READY, then the host presses LINK GAMES. Check the lobby message if
+   READY stays locked. Both games must use the same edition and build.
 
 IN GAME
 
-* Both players need beta.10. Wait for CO-OP: connected.
-* Both open the hangar. Try different FTL difficulty settings, then different
+* With no co-op saves, both hangars open. If a save exists, the host can
+  start a new game or continue if both have saves. Esc returns to manual
+  menu control. Use matching saves for Continue.
+* In the hangar, try different FTL difficulty settings, then different
   Advanced Edition (AE) settings. Start should be blocked in each case.
   Check that both screens show the two selections. Match both settings.
   A starts first. Once A is on the ship, start on B.
@@ -76,7 +80,9 @@ IN GAME
   until the next checkpoint. Check the starred row after the run.
 * Save and quit together. Relaunch with the same host and both Continue.
   Compare beacon, scrap and hull. Try swapping hosts on a throwaway run.
-* In the lobby, page through Saves and find the starred common checkpoint.
+* For recovery, close FTL and start both helpers with --launcher.
+  Use FTLGame.exe for direct installs and FTL Co-op.exe for separate copies.
+  Connect in the desktop lobby, page through Saves and find the starred common checkpoint.
   Confirm Go back together on both PCs, then launch and Continue together.
   Record any backup warning. Earlier copies and legacy saves stay on disk.
 * On a disposable run, briefly disconnect one PC at a quiet beacon.
@@ -101,7 +107,8 @@ launcher's tray menu. The five latest automatic reports stay on this PC.
 
 MAINTENANCE
 
-Rerun this setup for Repair or Remove. Choose the same edition and folder.
-Settings, saves, changed files and backups may remain after removal. The
-Steam and LAN editions use different co-op profiles. Steam does not import
-old LAN saves. See SECURITY.md and THIRD-PARTY-NOTICES.md in the install folder.
+Close FTL and the tray helper, then rerun setup. Select Update for older
+versions or Repair to rebuild a separate copy. Uninstall keeps saves,
+backups and modified files. After removing a direct install, verify FTL
+in Steam under Properties > Installed Files to restore the original game.
+Steam and LAN keep different co-op profiles.

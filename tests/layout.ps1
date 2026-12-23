@@ -62,4 +62,5 @@ Reserve-Fields rules $n.RULES 2
 Reserve-Fields helpers $n.LEND ($n.LEND_SLOTS*$n.LEND_WORDS)
 Reserve-Fields rescue $n.DOWN 3
 Reserve-Fields health 2055 $n.LEND_SLOTS
+Reserve-Fields lobby $n.MENU_AT 7
 Write-Host "Layout v$($n.VERSION) verified, $($n.FRAME_WORDS) words per frame"

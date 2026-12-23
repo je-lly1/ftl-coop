@@ -148,13 +148,35 @@ namespace FtlCoop
             Check(!notice.Changed("new","original") && notice.Changed("new","new") && !notice.Changed("new","new"));
             Check(!notice.Changed("new","next") && notice.Changed("next","next"));
             string v9 = "8/0.6.0-beta.9/coop_steam/PrivateName", v10 = "8/0.6.0-beta.10/coop_steam/files";
+            string prototype = "10/0.7.0-alpha.4/coop_fleet_steam/files";
+            Check(Rules.Encode(2,false) == 258 && Rules.Encode(2,true) == 274);
+            Check(SessionInfo.Label(prototype) == "0.7.0-alpha.4 Steam");
+            Check(SessionInfo.Guidance(prototype, v10).Contains("Fleet Combat"));
             Check(SessionInfo.Label(v9) == "0.6.0-beta.9 Steam" && SessionInfo.Label("8/PrivateName/coop/") == "unknown");
             Check(SessionInfo.Guidance(v9,v10).StartsWith("Your PC") && SessionInfo.Guidance(v10,v9).StartsWith("Your ally"));
             Check(SessionInfo.Guidance(v9,v9+"2").Contains("Repair") && SessionInfo.Guidance(v9,v9.Replace("_steam","")).Contains("edition"));
             Check(SessionInfo.Advice(0) == "" && SessionInfo.Advice(8) == "");
             for (int i=1; i<=7; i++) Check(SessionInfo.Advice(i).Length > 0);
             Console.WriteLine("Checkpoint sequencing, mismatch guidance and seven sync warnings passed.");
+            Check(GameMailbox.GameClass("SILWindowClass.1421599787"));
+            Check(!GameMailbox.GameClass("UAC_InputIndicatorOverlayWnd") && !GameMailbox.GameClass("NVOpenGLPbuffer"));
+            Check(!GameMailbox.GameClass("SILWindowClassExtra"));
             var reports = new SessionReport(id, 42);
+            string prof = Path.Combine(root, "hs_test_prof");
+            Check(!reports.ProfileWarning && SessionReport.CheckProfile(root, "test") == SessionReport.Profile.Missing);
+            Check(SessionReport.CheckProfile(null, "test") == SessionReport.Profile.Unavailable);
+            File.WriteAllText(prof + ".sav", "");
+            Check(SessionReport.CheckProfile(root, "test") == SessionReport.Profile.Empty);
+            File.WriteAllText(prof + ".sav", "original");
+            File.WriteAllText(prof + "_backup.sav", "backup");
+            reports.Primary = SessionReport.CheckProfile(root, "test");
+            Check(reports.Primary == SessionReport.Profile.Present && !reports.ProfileWarning);
+            File.WriteAllText(prof + ".new.sav", "pending");
+            reports.Secondary = SessionReport.CheckProfile(root, "test");
+            Check(reports.Secondary == SessionReport.Profile.Unfinished && reports.ProfileWarning);
+            Check(File.ReadAllText(prof + ".sav") == "original" && File.ReadAllText(prof + "_backup.sav") == "backup" &&
+                File.ReadAllText(prof + ".new.sav") == "pending");
+            Console.WriteLine("Game window class and read-only profile checks passed.");
             var bridge = new Bridge(@"C:\DoNotIncludePlayerName", true, 42, () => null, _ => {}) {
                 Warning = 6, Sector = 4, Beacon = 17, Balance = 434, Hull = 14, Ping = 300, Drops = 2, Paired = true
             };
@@ -166,6 +188,7 @@ namespace FtlCoop
             var content = string.Join("\n",lines);
             Check(lines.Length == 609 && lines[9].StartsWith("2,Steam,host,"));
             Check(content.Contains("Warnings observed 6") && content.Contains("GameError / exit code 101"));
+            Check(content.Contains("profile Present / second profile Unfinished"));
             Check(content.Contains(id.ToString("N")) && !content.Contains("DoNotInclude") && !content.Contains(root));
             var dir = Path.Combine(root,"reports");
             Directory.CreateDirectory(dir);

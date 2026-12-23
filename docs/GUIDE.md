@@ -2,20 +2,22 @@
 
 [Back to the README](../README.md) · [Setup](#choose-an-edition) · [Saves and recovery](#saves-and-recovery) · [Shared gameplay](#what-is-shared) · [Developer checks](#developer-checks)
 
-Command two ships against a shared enemy. Both Windows editions support a trusted LAN and two windows on one PC. The Steam edition adds online play with a Steam friend. Each player needs a Steam copy of FTL. The installer recognizes Windows versions 1.6.12, 1.6.13, 1.6.14 and 1.6.22 and prepares a separate 1.6.9 copy. Only 1.6.14 has been tested with an actual source installation.
+**Published beta.10** uses a separate game copy and the desktop lobby. In that version, choose the same edition, host or join in the launcher, both press **Ready**, then the host clicks **Launch**. Both open the hangar or both choose Continue.
 
-**Public beta.** This is an unofficial mod. The installer is unsigned. Back up your saves and use a new co-op run for testing. For the combined Windows x64 installer, run **FTL-Coop-Setup.exe** on both PCs. Choose **Steam friends** or **LAN / Local**. Confirm the original Steam folder and separate destination, then choose Install or Update. Allow the verified dependency downloads if prompted. Select Open launcher. The guide in Setup covers first launch, joining and diagnostics. Steam play has been tested through sector 3. Full two-PC campaigns and recovery after connection loss still need testing.
+**Local beta.11** opens the lobby inside FTL. Each player needs a licensed Windows Steam copy. Close FTL and the tray helper before running setup. Use the same version and edition on both PCs.
 
-A matching packaged beta.2 through beta.9 installation can update in place. Choose its exact folder. Earlier Steam test builds used `FTL Co-op Steam (Private)`. For the earlier beta.10 test build, choose Repair in that folder. LAN now defaults to a new folder to avoid conflicts with legacy installations. LAN continues to use its existing save prefix, so avoid running old and new copies together. Rerun setup to repair or remove beta.10. Remove leaves settings, backups and changed files intact. See [the playtest guide](PLAYTEST.txt) and [security notes](../SECURITY.md).
+New installs default to **Steam friends** and **Install directly in Steam's FTL folder**. This requires clean, matching Steam 1.6.14 files. Setup asks before replacing `FTLGame.exe` and `ftl.dat`. It backs up saves and profiles in `%LOCALAPPDATA%\FTL Co-op\Save backups`. After **Uninstall**, verify FTL through Steam to restore the original game files.
+
+Uncheck direct installation for a separate copy or two windows. Setup detects existing copies and offers **Update** in the original location. Use **Scan for installs** or browse to another copy if needed. **Repair** rebuilds a separate copy from the original game. See the [playtest guide](PLAYTEST.txt) and [security notes](../SECURITY.md).
 
 ## Choose an edition
 
-| Edition | Network | Default folder under `%LOCALAPPDATA%\Programs` | Primary save prefix |
+| Edition | Network | Separate folder under `%LOCALAPPDATA%\Programs` | Primary save prefix |
 |---|---|---|---|
 | LAN | Home network or two windows, no Steam login needed for networking | FTL Co-op LAN | hs_coop |
 | Steam | Steam friends, home network or two windows | FTL Co-op Steam | hs_coop_steam |
 
-Install each edition in its own empty destination. LAN keeps the previous co-op save names. The Steam edition starts with separate saves and backups, including when you select Home network. It does not migrate previous runs. Keep both players on the same edition and version.
+Only one edition fits in the Steam folder. Use separate folders for additional copies. LAN keeps the previous co-op save names. The Steam edition starts with separate saves and backups, including when you select Home network. It does not migrate previous runs. Keep both players on the same edition and version.
 
 **Steam friends.** The combined installer includes the runtime. When using the optional ZIP instead, extract it in full and keep steam_api64.dll beside FTL Co-op.exe. Both players must be online in Steam, have a valid FTL license and be Steam friends. The launcher checks your account locally. FTL may appear in Steam as your current game.
 
@@ -29,15 +31,10 @@ Install each edition in its own empty destination. LAN keeps the previous co-op 
 
 1. Use the same setup and edition on both PCs. If using a standalone ZIP, extract it, run FTL Co-op.exe, pick the original FTL directory and a separate, dedicated destination, then click **Install**.
 2. Approve the download of any missing files from the two FTL-Hyperspace repositories on GitHub. This requires up to 20 MB. For offline setup, put both exact files from [dependency notices](../THIRD-PARTY-NOTICES.md) into `%LOCALAPPDATA%\FTL Co-op\dependencies`. A failed verification stops setup. Move the invalid file out of the cache before retrying.
-3. Choose a nickname and use Refresh to rescan the host list. For Steam, choose **Steam** on both PCs. One player clicks **Host on Steam** and the other selects that friend under **Join a game**. For LAN, choose **Home network**. The LAN host clicks **Host a game**, then **Copy private invite** and shares the code privately. The guest clicks the host name or enters the host address and pastes the invite. Only allow private networks in Windows Firewall.
-4. In the lobby both press **Ready**, then the host presses **Launch**: FTL starts on both PCs, and the launcher moves
-   to the tray (double-click its icon to open it). When FTL closes, you are back in the lobby.
-5. Wait for "CO-OP: connected". For a new game, both open the hangar. Match FTL difficulty and Advanced Edition (AE).
-   The lobby's co-op difficulty is a separate setting. The host presses Start first, then the guest.
-   To resume, both press Continue. If settings differ, the mod pauses before linking or sharing scrap.
-   Return to the hangar to correct a new game, or restore a matching pair of saves for Continue.
-
-If the Steam license check fails, sign in to the account with FTL and choose **Steam** to retry. You can explicitly select **Home network** for LAN play. Do not expose LAN ports to the internet.
+3. Select **Open game** or launch a direct install through Steam. Open **CO-OP** on the FTL main menu.
+4. For **Steam**, select **Host Game** and invite a friend who has the co-op game open. Accept the invite at the title screen or choose **Join Friend**. For **LAN**, the host copies the private code and shares it privately. The guest copies it, selects the host and clicks **Paste Private Code and Join**.
+5. The host sets co-op difficulty and Veterans. Both press **Ready**, then the host presses **Link Games**. With no saves, both hangars open. If a save exists, the host chooses New Game or, if both have saves, Continue. Use matching saves. Escape returns to the manual menus.
+6. Match FTL difficulty and Advanced Edition in the hangar. The host presses Start first, then the guest.
 
 ## Co-op difficulty
 
@@ -55,6 +52,8 @@ Co-op bonuses apply to enemies you meet after jumping together. Solo fights use 
 
 **Interruptions** trigger a safety pause after the connection times out. Leave the games and helpers running while they retry. After the link returns, check both ships and press Space to resume. Unpausing while disconnected allows solo play and can cause divergence. A closed helper may need to be restarted. If either game exits or warnings persist, close both games and return to a matching save. Press F9 in each launcher to export local diagnostics. Automatic failure reports are available through **Open local reports** in the tray menu. If a rewind stalls, close FTL on both PCs, reconnect with the same player and use **Retry restore**.
 
+**Desktop recovery** requires FTL to be closed. Run `FTLGame.exe --launcher` in the direct installation or `"FTL Co-op.exe" --launcher` in a separate installation on both PCs. Connect in the desktop lobby. You can also open the helper from the tray for F9 diagnostics during play.
+
 **Going back** uses up to 12 recent paired snapshots in the lobby's Saves box. Page through the list and look for the star beside the newest shared checkpoint. The launcher keeps earlier copies for recovery. Only the latest copy of each checkpoint can be selected. Check the last backup time and any warnings before relying on it.
 
 Pick a shared save and press **Go back together**. Once your partner agrees, launch and both press Continue. The previous Continue stays in `backups/before-restore.bak` until the next restore. Matching checks the seed, sector, location, beacon count and checkpoint generation. Legacy saves lack that generation. If you try a legacy pair, back both up first, use Continue together and save again before attempting a joint rewind. Older saves also lack the new enemy health record. Start a disposable new run for playtesting.
@@ -67,7 +66,7 @@ and after a commit the launchers retry the restore. Keep the backups folder inta
 
 Hyperspace offers to copy your normal profile on the first start, so you keep your unlocked ships.
 
-**Two windows** at the bottom of the launcher, or `scripts/play-local.ps1`, starts both games on one PC.
+**Two windows** at the bottom of the separate copy's desktop launcher, or `scripts/play-local.ps1`, starts both games on one PC.
 For developer copies run `.\scripts\setup.ps1 -Ftl "C:\path\to\FTL" -Download` first, then `.\scripts\play-local.ps1`. Omit `-Download` to require previously verified dependencies in the repository's ignored `downloads` folder. Setup writes only to the development copies under `instances` and the local build/cache folders. Never point these at an existing game or personal folder.
 
 ## What is shared
@@ -128,7 +127,7 @@ Use 64-bit Windows, PowerShell and Visual Studio Build Tools with the .NET Frame
 .\scripts\build-launcher.ps1
 ```
 
-The default output is `dist\v0.6.0-beta.10\FTL Co-op.exe` with LICENSE and THIRD-PARTY-NOTICES.md. F1 displays both inside the application. The LAN build requires no game installation, dependency download or Steam SDK. Keep older executables and SDK files out of release packages.
+The default output is `dist\v0.6.0-beta.11\FTL Co-op.exe` with LICENSE and THIRD-PARTY-NOTICES.md. F1 displays both inside the application. The LAN build requires no game installation, dependency download or Steam SDK. Keep older executables and SDK files out of release packages.
 
 To create the combined installer, install the Visual C++ x64 build tools for export checks and supply your own original Valve SDK archive. From the repository root run
 
@@ -136,7 +135,7 @@ To create the combined installer, install the Visual C++ x64 build tools for exp
 .\scripts\build-installer.ps1 -SteamSdkZip 'C:\path\to\steamworks_sdk_165.zip'
 ```
 
-Output goes to `dist\private-steam\setup-0.6.0-beta.10\FTL-Coop-Setup.exe`. The separate LAN build remains available without SDK access.
+Output goes to `dist\private-steam\setup-0.6.0-beta.11\FTL-Coop-Setup.exe`. The separate LAN build remains available without SDK access.
 
 ## Developer checks
 

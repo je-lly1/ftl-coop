@@ -167,7 +167,7 @@ local function newGame(role)
         Defines = {
             InternalEvents = setmetatable({ON_TICK = "tick", JUMP_ARRIVE = "arrive", GET_RUN_SEED = "seed"}, {__index = function(_, k) return k end}),
             Chain = {CONTINUE = CONTINUE, PREEMPT = PREEMPT}, Evasion = {MISS = MISS, HIT = HIT},
-            RenderEvents = {MOUSE_CONTROL = "mouse", GUI_CONTAINER = "gui", SHIP_MANAGER = "ship"},
+            RenderEvents = {MAIN_MENU = "title", MOUSE_CONTROL = "mouse", GUI_CONTAINER = "gui", SHIP_MANAGER = "ship"},
         },
         Graphics = {GL_Color = function(...) return {...} end, CSurface = setmetatable({
             GL_RenderPrimitive = function(name) g.drawn[#g.drawn + 1] = name end, GL_RenderPrimitiveWithColor = function(name) g.drawn[#g.drawn + 1] = name end,
@@ -177,7 +177,7 @@ local function newGame(role)
         script = {
             on_init = function(f) g.init = f end,
             on_internal_event = function(e, f) g.callbacks[e] = f end,
-            on_render_event = function(event, before, after) if event == "gui" then g.renderGui = after elseif event == "ship" then g.renderShip, g.renderShipBefore = after, before else g.render = after end end,
+            on_render_event = function(event, before, after) if event == "title" then g.renderTitle = after elseif event == "gui" then g.renderGui = after elseif event == "ship" then g.renderShip, g.renderShipBefore = after, before else g.render = after end end,
         },
         log = function() end,
     }, {__index = _G})
@@ -1923,4 +1923,199 @@ end
 check("random: there were jumps", allJumps > 60, true)
 print(allJumps .. " paired jumps across 60 lossy trials")
 
+do -- In-game lobby and linked hangar
+    do -- Unlinked helper menu. Only the local title screen issues actions.
+        local a=newGame(0)
+        local box=a.box
+        a.app.menu.bOpen=true
+        box[ROLE],box[CONNECTED]=0,0
+        box[PEER],box[PEER+1],box[PEER+2]=0x434f4f50,2,258
+        box[PEER+4],box[PEER+6]=73,1
+        local function draw()
+            a:tick()
+            a.renderTitle()
+        end
+        local at=OUT+2077
+        draw()
+        a:press(135,82);draw()
+        check("menu host button",a.texts["HOST GAME"],true)
+        check("native difficulty guidance",a.texts["Set FTL difficulty in hangar"],true)
+        check("shared enemy label",a.texts["SHARED ENEMY"],true)
+        check("host shield preview",anyText(a,"shields +15%"),true)
+        check("menu join LAN",a.texts["PASTE PRIVATE CODE AND JOIN"],true)
+        local function command(x,y,id)
+            a:press(x,y);draw()
+            check("title command "..id,box[at+2],id)
+            check("host row identity",box[at+3],73)
+            local seq=box[at+1]
+            a:press(425,418);draw()
+            check("one outstanding command",box[at+1],seq)
+            box[PEER+5]=seq
+            draw()
+            check("command acknowledged",box[at+2],0)
+        end
+        command(100,200,1)
+        box[PEER+1]=3
+        draw()
+        check("how to invite before hosting",anyText(a,"HOST GAME to invite"),true)
+        command(101,339,7)
+        command(240,200,2)
+        command(440,420,14)
+        a:press(170,465);draw()
+        check("shared enemy is fixed",box[at+2],0)
+        box[PEER+2]=259
+        command(375,465,16)
+        box[PEER+2]=275;draw()
+        check("shared veterans on",a.texts["VETERANS ON"],true)
+        check("hard preview",anyText(a,"shields +30%"),true)
+        command(404,207,3)
+        box[PEER+1]=4
+        draw()
+        command(386,340,11)
+        check("no Steam invite on LAN",a.texts["INVITE FRIEND"],nil)
+        box[PEER+1],box[PEER+6]=7,0
+        draw()
+        check("empty invite list",a.texts["No friends in FTL"],true)
+        check("friend must open mod",anyText(a,"open FTL Co-op"),true)
+        a:press(270,335);draw()
+        check("no invisible target",box[at+2],0)
+        box[PEER+6],box[PEER+7],box[PEER+8]=2,1,0x78654c
+        draw()
+        check("host sees friend",a.texts["Lex"],true)
+        check("host sees invite action",a.texts["INVITE FRIEND"],true)
+        command(88,285,17)
+        command(500,285,18)
+        box[PEER+4]=74
+        a:press(270,335);draw()
+        check("friend changed after draw",box[at+2],0)
+        box[PEER+4]=73
+        draw()
+        command(270,335,19)
+        box[PEER+1]=7+512
+        draw()
+        a:press(270,335);draw()
+        check("invite cooldown",box[at+2],0)
+        a:press(350,555);draw()
+        check("idle title before accepting",a.texts["CO-OP LOBBY"],nil)
+        box[PEER+1]=3+128+1024
+        draw()
+        check("Steam accept opens lobby",a.texts["CO-OP LOBBY"],true)
+        check("Steam accept joins directly",a.texts["JOINING..."],true)
+        check("no duplicate confirm",a.texts["JOIN LOBBY"],nil)
+        check("no auto ready while joining",box[at+2],0)
+        box[PEER+1]=3+8+1024
+        a:press(150,335);draw()
+        check("transition click ignored",box[at+2],0)
+        a:press(350,555);draw();draw()
+        check("accepted lobby stays closed",a.texts["CO-OP LOBBY"],nil)
+        box[PEER+1]=3+8+2048
+        draw()
+        check("fast accepted join opens lobby",a.texts["CO-OP LOBBY"],true)
+        check("guest must still ready",a.texts["READY"],true)
+        a:press(150,418);draw()
+        check("guest cannot edit rules",box[at+2],0)
+        check("guest sees lock",anyText(a,"LOCKED"),true)
+        check("guest sees host setting",a.texts["VETERANS ON"],true)
+        check("guest seat",a.texts["GUEST"],true)
+        check("host seat",a.texts["HOST"],true)
+        a:press(150,335);draw()
+        check("mismatch prevents ready",box[at+2],0)
+        box[PEER+1]=3+8+64+2048
+        command(150,335,8)
+        box[PEER+1]=4+8+16+32+64
+        draw()
+        command(400,335,9)
+        command(140,553,10)
+        box[ROLE]=1
+        draw()
+        check("bridge takes over menu",a.texts["CO-OP LOBBY"],nil)
+        check("no leaked command",box[at+2],0)
+    end
+    do -- Only an explicit helper handoff gets a New Game/Continue request.
+        for _,saves in ipairs{0,1,2,3} do
+            local a,b=pair()
+            for i,g in ipairs{a,b} do
+                g.app.menu.bOpen=true
+                g.box[SETTINGS]=258|512|((saves>>(i-1)&1)*1024)
+                g.deaf=true
+            end
+            settle(a,b); settle(a,b)
+            if saves~=0 then
+                check("save prompts before acting",a.box[CLICK],0)
+                b:press(334,300); settle(a,b)
+                check("guest cannot force new",a.box[CLICK],0)
+                a:press(130,300)
+                if saves~=3 then
+                    settle(a,b)
+                    check("missing partner save disables Continue",a.box[CLICK],0)
+                    a:press(334,300)
+                end
+            end
+            for i=1,3 do settle(a,b) end
+            for _,g in ipairs{a,b} do
+                check("request native hover",g.box[CLICK]<0,true)
+                check("action not arbitrary pixel",g.box[CLICK+1],-1)
+                check("same menu action",g.box[CLICK+2],saves==3 and 2 or 1)
+                g.callbacks.ON_MOUSE_MOVE(900,500);g:hover(900,500);g:tick()
+                check("no click outside native target",g.box[CLICK]<0,true)
+                local y=saves==3 and 305 or 366
+                g.callbacks.ON_MOUSE_MOVE(1078,y);g:hover(1078,y);g:tick()
+                check("press allowed after hover",g.box[CLICK]>0,true)
+                check("pass to FTL",g:press(1078,y),CONTINUE)
+                check("request consumed",g.box[CLICK],0)
+            end
+        end
+    end
+    do -- Cancelling the shared save prompt frees both menus.
+        local a,b=pair()
+        for _,g in ipairs{a,b} do
+            g.app.menu.bOpen=true
+            g.box[SETTINGS]=258|512|1024
+        end
+        settle(a,b)
+        check("guest cancels prompt",b.callbacks.ON_KEY_DOWN(27),PREEMPT)
+        settle(a,b)
+        check("host also returns to menu",a.callbacks.ON_KEY_DOWN(27),CONTINUE)
+    end
+    do -- The main menu advertises readiness, never launches or drives the other copy.
+        local a,b=pair()
+        local function menu(g)
+            g.texts={}
+            g.renderTitle()
+            return g.texts
+        end
+        a.app.menu.bOpen,b.app.menu.bOpen=true,true
+        a.box[SETTINGS],b.box[SETTINGS]=258,258
+        settle(a,b)
+        check("title button",menu(a)["CO-OP"],true)
+        check("open lobby",a:press(135,82),PREEMPT)
+        check("ordinary title inputs",a:press(1070,365),CONTINUE)
+        check("co-op rules in lobby",menu(a)["Shared enemy   /   NORMAL"],true)
+        a:press(155,478); settle(a,b)
+        check("guest sees host ready",menu(b)["ALLY READY"],true)
+        b:press(135,82); b:press(155,478); settle(a,b)
+        for _,g in ipairs{a,b} do
+            menu(g)
+            check("both lobby seats ready",anyText(g,"Both ready!"),true)
+            check("no forced launch",g.app.world.bStartedGame,false)
+        end
+        b:press(155,478); settle(a,b); menu(a)
+        check("guest unready",anyText(a,"Both ready!"),false)
+        b:press(155,478); settle(a,b)
+        a.box[CONNECTED]=0; a:tick()
+        check("offline clears ready",menu(a)["UNREADY"],nil)
+        a:press(155,478); a.box[CONNECTED]=1; settle(a,b); menu(a)
+        check("connection does not auto ready",anyText(a,"Both ready!"),false)
+        check("escape closes lobby",a.callbacks.ON_KEY_DOWN(27),PREEMPT)
+        check("escape returns to normal",a.callbacks.ON_KEY_DOWN(27),CONTINUE)
+        a:press(135,82); a:press(155,478)
+        a.app.menu.shipBuilder.bOpen=true; settle(a,b)
+        check("hangar suppresses lobby",menu(a)["CO-OP LOBBY"],nil)
+        check("peer sees hangar",menu(b)["IN HANGAR"],true)
+        a.app.menu.shipBuilder.bOpen=false; settle(a,b)
+        check("hangar clears readiness",menu(a)["CO-OP"],true)
+        b:press(390,480); settle(a,b)
+        check("close clears lobby",menu(b)["CO-OP"],true)
+    end
+end
 print(passed .. " checks passed")

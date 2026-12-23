@@ -12,6 +12,8 @@ Only run FTL-Coop-Setup.exe from a trusted source. Compare its SHA-256 with a va
 
 A SmartScreen “Windows protected your PC” warning can appear for an unsigned or unfamiliar download. A named antivirus threat or quarantine is a separate report. Keep protection enabled. Record the exact warning and affected file, then contact the maintainer privately. See [Microsoft's SmartScreen guidance](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/smartscreen-reputation).
 
+For new installations starting with beta.11, direct mode replaces `FTLGame.exe` and `ftl.dat` after confirmation. It backs up saves and profiles to `%LOCALAPPDATA%\FTL Co-op\Save backups`. Keep the installer for removal. After uninstalling, verify the game through Steam to recover the original files. Uncheck direct mode to keep the original game untouched. Only use launcher-only update instructions for separate copies.
+
 Setup uses the local Steam game as input. It asks before downloading missing dependencies and checks their hashes. The combined installer contains both launchers and a pinned Steam runtime. Only the Steam edition installs that runtime.
 
 ## Safe updates

@@ -4,7 +4,7 @@ using System.Net;
 using System.Security.Cryptography;
 
 [assembly: System.Reflection.AssemblyVersion("0.6.0.0")]
-[assembly: System.Reflection.AssemblyFileVersion("0.6.0.10")]
+[assembly: System.Reflection.AssemblyFileVersion("0.6.0.11")]
 #if COMBINED_SETUP
 [assembly: System.Reflection.AssemblyTitle("FTL Co-op Setup")]
 [assembly: System.Reflection.AssemblyProduct("FTL Co-op Setup (Public Beta)")]
@@ -20,7 +20,9 @@ namespace FtlCoop
     // The pins are compiled into the launcher. No filenames or URLs come from the lobby.
     sealed class Dependency
     {
-        public const string Version = "0.6.0-beta.10";
+        public const string Version = "0.6.0-beta.11";
+        public static string SavePrefix(bool steam) { return steam ? "coop_steam" : "coop"; }
+        public static string InstallName(bool steam) { return steam ? "FTL Co-op Steam" : "FTL Co-op LAN"; }
         public static readonly Dependency Hyperspace = new Dependency(
             "FTL.Hyperspace.1.23.2-Windows.zip",
             "https://github.com/FTL-Hyperspace/FTL-Hyperspace/releases/download/v1.23.2/",

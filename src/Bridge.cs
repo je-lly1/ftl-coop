@@ -18,7 +18,7 @@ namespace FtlCoop
     static class Layout
     {
         public static readonly int[] Magic = { 0x46544C43, 0x4F4F5031, 0x5AC35AC3, 0x1D2E3F40 };
-        public const int Version = 8;
+        public const int Version = 9;
         public const int Words = 4192;
         public const int VersionAt = 4;
         public const int SessionAt = 6;
@@ -68,10 +68,10 @@ namespace FtlCoop
         GameMailbox(IntPtr process, long address, int pid) { this.process = process; this.address = address; Pid = pid; }
 
         /// <summary>Returns null while the game, or the script inside it, is not up yet.</summary>
-        public static GameMailbox TryOpen(string gameDir)
+        public static GameMailbox TryOpen(string gameDir, string binary = "FTLGame.exe")
         {
-            string wanted = Path.GetFullPath(Path.Combine(gameDir, "FTLGame.exe"));
-            foreach (var p in Process.GetProcessesByName("FTLGame"))
+            string wanted = Path.GetFullPath(Path.Combine(gameDir, binary));
+            foreach (var p in Process.GetProcessesByName(Path.GetFileNameWithoutExtension(binary)))
             using (p)
             {
                 // Query/read/write memory only, and only for the copy in this folder
@@ -134,6 +134,14 @@ namespace FtlCoop
             return Layout.FrameValid(frame) ? frame : null;
         }
 
+        // Before the game bridge starts, the incoming frame is idle. A local
+        // menu snapshot never advances the peer heartbeat or reports a link.
+        public void WriteMenu(byte[] snapshot)
+        {
+            if (snapshot.Length != 128) throw new ArgumentException("Menu snapshot");
+            Write(Layout.PeerAt, snapshot);
+        }
+
         int heartbeat;
         public void WriteFrame(byte[] frame)
         {
@@ -159,6 +167,34 @@ namespace FtlCoop
         /// </summary>
         public void DiscardClicks() { attached = false; moved = 0; }
 
+        // MainWindowHandle can pick an input overlay owned by the game. FTL's SIL
+        // window has a per-launch class suffix. Refuse ambiguous or disabled windows.
+        internal static bool GameClass(string name)
+        {
+            return name == "SILWindowClass" || name.StartsWith("SILWindowClass.", StringComparison.Ordinal);
+        }
+
+        bool IsGameWindow(IntPtr window)
+        {
+            int owner;
+            if (GetWindowThreadProcessId(window, out owner) == 0 || owner != Pid ||
+                !IsWindowVisible(window) || !IsWindowEnabled(window)) return false;
+            var name = new StringBuilder(256);
+            return GetClassName(window, name, name.Capacity) > 0 && GameClass(name.ToString());
+        }
+
+        IntPtr FindGameWindow()
+        {
+            IntPtr found = IntPtr.Zero;
+            bool complete = EnumWindows((handle, unused) => {
+                if (!IsGameWindow(handle)) return true;
+                if (found != IntPtr.Zero) return false;
+                found = handle;
+                return true;
+            }, IntPtr.Zero);
+            return complete ? found : IntPtr.Zero;
+        }
+
         public void MakeClicks()
         {
             var b = new byte[12];
@@ -170,14 +206,16 @@ namespace FtlCoop
             clicksDone = number;
             int previous = moved;
             moved = 0;
-            if (number == 0 || x < 0 || y < 0 || x > 0x7FFF || y > 0x7FFF) return;
+            bool title = x == -1 && (settingsWritten & 0x200) != 0 &&
+                (y == 1 || (y == 2 && (settingsWritten & 0x400) != 0));
+            if (number == 0 || (!title && x < 0) || y < 0 || x > 0x7FFF || y > 0x7FFF) return;
             IntPtr window;
             try
             {
                 using (var p = Process.GetProcessById(Pid))
                 {
                     if (p.HasExited) return;
-                    window = p.MainWindowHandle;
+                    window = FindGameWindow();
                 }
             }
             catch (Exception e) when (e is ArgumentException || e is InvalidOperationException || e is System.ComponentModel.Win32Exception)
@@ -191,7 +229,16 @@ namespace FtlCoop
                 try { restore = SetThreadDpiAwarenessContext(GetWindowDpiAwarenessContext(window)); }
                 catch (EntryPointNotFoundException) { } // before Windows 10 1607
                 ClientRect rect;
-                if (!GetClientRect(window, out rect) || x >= rect.Right || y >= rect.Bottom) return;
+                if (!IsGameWindow(window) || !GetClientRect(window, out rect)) return;
+                if (title)
+                {
+                    // Fixed local menu actions only. Lua checks the game's actual
+                    // translated hover before permitting the corresponding press.
+                    double scale = Math.Min(rect.Right / 1280.0, rect.Bottom / 720.0);
+                    x = (int)Math.Round(rect.Right * 0.5 + 438 * scale);
+                    y = (int)Math.Round(rect.Bottom * 0.5 + (y == 1 ? 6 : -55) * scale);
+                }
+                if (x < 0 || y < 0 || x >= rect.Right || y >= rect.Bottom) return;
                 int at = y << 16 | x;
                 if (number < 0)
                 {
@@ -256,6 +303,12 @@ namespace FtlCoop
         }
         [StructLayout(LayoutKind.Sequential)]
         struct ClientRect { public int Left, Top, Right, Bottom; }
+        delegate bool WindowCallback(IntPtr window, IntPtr data);
+        [DllImport("user32")] static extern bool EnumWindows(WindowCallback callback, IntPtr data);
+        [DllImport("user32")] static extern uint GetWindowThreadProcessId(IntPtr window, out int pid);
+        [DllImport("user32")] static extern bool IsWindowVisible(IntPtr window);
+        [DllImport("user32")] static extern bool IsWindowEnabled(IntPtr window);
+        [DllImport("user32", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr window, StringBuilder name, int length);
         [DllImport("user32")] static extern bool GetClientRect(IntPtr window, out ClientRect rect);
         [DllImport("user32")] static extern bool IsIconic(IntPtr window);
         [DllImport("user32")] static extern IntPtr GetWindowDpiAwarenessContext(IntPtr window);
@@ -428,6 +481,7 @@ namespace FtlCoop
         volatile bool stopped;
         /// <summary>Round trip in ms while linked, else -1.</summary>
         public byte[] Invite;
+        internal string GameBinary = "FTLGame.exe";
         public volatile int Drops, Connections, Warning, Jitter;
         public volatile bool InRun, Paired;
         public volatile int Sector, Beacon, Balance, Hull, Paused, NativeLevel, Advanced, Jump, Vote;
@@ -437,6 +491,8 @@ namespace FtlCoop
         /// 0 leaves it to the game. The guest's game takes the host's from its frame.
         /// </summary>
         public volatile int Settings;
+        // Set only for an explicit in-game lobby launch. Never on a reconnect.
+        internal int TitleOptions = 0;
         public volatile int CheckpointNotice = 0;
         long sentBytes;
         /// <summary>Bytes sent to the other player so far, to see how much a link needs.</summary>
@@ -460,7 +516,7 @@ namespace FtlCoop
             {
                 say("Waiting for the game to start");
                 GameMailbox game;
-                while ((game = GameMailbox.TryOpen(gameDir)) == null) { if (stopped) return; Thread.Sleep(1000); }
+                while ((game = GameMailbox.TryOpen(gameDir, GameBinary)) == null) { if (stopped) return; Thread.Sleep(1000); }
                 using (game)
                 {
                     try { while (!stopped) Session(game); game.WriteStatus(role, false); }
@@ -478,13 +534,14 @@ namespace FtlCoop
             game.WriteStatus(role, false);
             // A hover approved on the old link cannot authorize a press on the next one.
             game.DiscardClicks();
+            bool announcedTitle = Connections == 0 && TitleOptions != 0;
             Peer client = null;
             if (!otherBuild) say("Waiting for the other player");
             while (client == null)
             {
                 if (stopped) return;
                 game.ReadFrame(); // notices if the game closes meanwhile
-                game.WriteSettings(Settings);
+                game.WriteSettings(Settings | (announcedTitle ? TitleOptions : 0));
                 try { client = connect(); }
                 catch (SocketException) { }
                 catch (InvalidOperationException) when (stopped) { return; }
@@ -507,7 +564,7 @@ namespace FtlCoop
                     while (!stopped && silence.ElapsedMilliseconds < SilenceMs)
                     {
                         if (announced) game.MakeClicks();
-                        game.WriteSettings(Settings);
+                        game.WriteSettings(Settings | (announcedTitle ? TitleOptions : 0));
                         game.WriteCheckpoint(CheckpointNotice);
                         var frame = game.ReadFrame();
                         if (frame != null)

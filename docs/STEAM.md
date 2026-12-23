@@ -1,6 +1,6 @@
 # Steam multiplayer
 
-The default LAN candidate supports home networks and two windows without a Steamworks runtime. Each player supplies a licensed Steam copy of FTL. The Steam edition includes the verified Valve runtime.
+The standalone build defaults to LAN. The combined installer defaults to Steam friends. Separate copies support two windows. Each player supplies a licensed Steam copy of FTL. The Steam edition includes the verified Valve runtime.
 
 ## Signing a future Windows release
 
@@ -14,7 +14,7 @@ FTL Co-op is an unofficial mod using the Steamworks SDK and FTL App ID 212680. O
 
 ## Windows setup
 
-Use `scripts/build-installer.ps1 -SteamSdkZip <path>` for the combined playtest setup. It builds and verifies both launchers, embeds only the selected SDK redistributable, and installs that DLL solely for the Steam option. Keep the combined executable out of public LAN packages. The setup does not start Steam. Players can explicitly open the installed launcher when setup finishes.
+Use `scripts/build-installer.ps1 -SteamSdkZip <path>` for the combined playtest setup. It builds and verifies both launchers, embeds only the selected SDK redistributable, and installs that DLL solely for the Steam option. Keep the combined executable out of public LAN packages. On a clean PC beta.11 defaults to direct Steam installation. After setup, **Open game** uses Steam's Play command for a direct installation or the installed helper for a separate copy. Both open FTL with the **CO-OP** title menu. Accept invites while the co-op title screen is running.
 
 ## Maintainer build path
 

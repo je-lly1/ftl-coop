@@ -14,19 +14,21 @@ namespace FtlCoop
             return !string.IsNullOrEmpty(dir) && File.Exists(Path.Combine(dir, "FTLGame.exe")) && File.Exists(Path.Combine(dir, "ftl.dat"));
         }
 
-        public static string FindFtl()
+        public static string FindFtl() { return SteamFolders().FirstOrDefault(IsFtl); }
+
+        internal static string[] SteamFolders()
         {
-            var steam = Registry.GetValue(@"HKEY_CURRENT_USER\Software\Valve\Steam", "SteamPath", null) as string;
-            if (steam == null) return null;
-            var libraries = new List<string> { steam };
-            string list = Path.Combine(steam, "steamapps", "libraryfolders.vdf");
             try
             {
+                var steam = Registry.GetValue(@"HKEY_CURRENT_USER\Software\Valve\Steam", "SteamPath", null) as string;
+                if (steam == null) return new string[0];
+                var libraries = new List<string> { steam };
+                string list = Path.Combine(steam, "steamapps", "libraryfolders.vdf");
                 if (File.Exists(list))
                     foreach (Match m in Regex.Matches(File.ReadAllText(list), "\"path\"\\s+\"([^\"]+)\"")) libraries.Add(m.Groups[1].Value.Replace(@"\\", @"\"));
-                return libraries.Select(l => Path.GetFullPath(Path.Combine(l, "steamapps", "common", "FTL Faster Than Light"))).FirstOrDefault(IsFtl);
+                return libraries.Select(l => Path.GetFullPath(Path.Combine(l, "steamapps", "common", "FTL Faster Than Light"))).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
             }
-            catch (Exception e) when (e is IOException || e is ArgumentException || e is NotSupportedException || e is UnauthorizedAccessException) { return null; }
+            catch (Exception e) when (e is IOException || e is ArgumentException || e is NotSupportedException || e is UnauthorizedAccessException) { return new string[0]; }
         }
     }
 }

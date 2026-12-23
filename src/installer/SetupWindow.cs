@@ -16,13 +16,16 @@ namespace FtlCoop
             Aqua = Color.FromArgb(95,228,199), Gray = Color.FromArgb(165,188,206), PanelColor = Color.FromArgb(29,46,65);
         readonly RadioButton steam = new RadioButton(), lan = new RadioButton();
         readonly TextBox game = new TextBox(), target = new TextBox();
-        readonly CheckBox desktop = new CheckBox();
+        readonly CheckBox desktop = new CheckBox(), direct = new CheckBox();
+        Button targetBrowse;
         readonly Button apply, remove, close, guide, licenses, recovery;
         readonly Label note, status;
         readonly ProgressBar progress;
         readonly float scale;
-        bool busy;
+        bool busy, selecting;
+        readonly Button scan;
         Install completed;
+        string displayedAction;
 
         [STAThread]
         static void Main()
@@ -60,16 +63,22 @@ namespace FtlCoop
         }
         void PathField(TextBox box, string label, int y)
         {
-            Caption(label,30,y,600,21,14,true);
+            Caption(label,30,y,260,21,14,true);
             At(box,30,y+25,488,30);
             box.AccessibleName = label;
             box.BackColor = PanelColor;
             box.BorderStyle = BorderStyle.FixedSingle;
-            ActionButton("Browse...",530,y+21,104,() => {
+            var browse = ActionButton("Browse...",530,y+21,104,() => {
                 using (var d = new FolderBrowserDialog { Description = label, SelectedPath = box.Text,
                     ShowNewFolderButton = box == target })
-                    if (d.ShowDialog(this) == DialogResult.OK) box.Text = d.SelectedPath;
+                    if (d.ShowDialog(this) == DialogResult.OK)
+                    {
+                        var copy = Install.Detect(d.SelectedPath);
+                        if (copy != null) SelectCopy(copy);
+                        else box.Text = d.SelectedPath;
+                    }
             });
+            if (box==target) targetBrowse=browse;
         }
 
         internal SetupWindow()
@@ -87,7 +96,8 @@ namespace FtlCoop
             DoubleBuffered = true;
             var header = At(new Panel(),0,0,664,94);
             header.Paint += DrawHeader;
-            Caption("Choose an edition",30,111,600,26,18,true);
+            Caption("Choose an edition",30,111,340,26,18,true);
+            scan = ActionButton("Scan for installs",436,104,198,() => Scan(true),34);
             At(steam,30,146,296,48,16,true);
             At(lan,338,146,296,48,16,true);
             steam.Text = "Steam friends";
@@ -107,6 +117,10 @@ namespace FtlCoop
             note.ForeColor = Gray;
             PathField(game,"Original FTL folder",249);
             PathField(target,"Install folder",314);
+            At(direct,300,309,334,26);
+            direct.Text = "Install directly in Steam's FTL folder";
+            direct.CheckedChanged += (s,e) => SelectEdition();
+            game.TextChanged += (s,e) => { if (!selecting && direct.Checked) target.Text = game.Text; };
             At(desktop,30,382,300,26);
             desktop.Text = "Add a desktop shortcut";
             guide = ActionButton("Playtest guide",344,378,148,() => TextDialog("Playtest guide","PLAYTEST.txt"),32);
@@ -114,17 +128,20 @@ namespace FtlCoop
             progress = At(new ProgressBar { Visible = false, Style = ProgressBarStyle.Marquee },30,419,604,5);
             status = Caption("",30,432,604,66);
             status.ForeColor = Gray;
-            remove = ActionButton("Remove",30,509,120,() => Run(true),42);
+            remove = ActionButton("Uninstall",30,509,120,() => Run(true),42);
             recovery = ActionButton("Setup files",162,509,145,ReviewFiles,42);
             close = ActionButton("Cancel",321,509,110,Close,42);
             apply = ActionButton("Install",443,509,191,() => Run(false),42);
             apply.BackColor = Aqua;
             apply.ForeColor = Navy;
             apply.FlatAppearance.MouseOverBackColor = Color.FromArgb(151,247,225);
-            CancelButton = close;
+            KeyPreview = true;
+            KeyDown += (sender,e) => {
+                if (e.KeyCode == Keys.Escape) { e.SuppressKeyPress = true; if (!busy) Close(); }
+            };
             target.TextChanged += (sender,e) => RefreshAction();
             game.Text = GameLocation.FindFtl() ?? "";
-            steam.Checked = true;
+            Scan(false);
             FormClosing += (sender,e) => { if (busy) e.Cancel = true; };
         }
 
@@ -167,8 +184,57 @@ namespace FtlCoop
             }
         }
 
-        void SelectEdition()
+        void Scan(bool manual)
         {
+            var copies = Install.FindCopies(Install.Locations(game.Text.Trim(), target.Text.Trim()));
+            if (copies.Count == 0)
+            {
+                if (!manual) SelectNewInstall();
+                else
+                {
+                    RefreshAction();
+                    if (apply.Enabled) status.Text = "No managed installation found. Browse to your FTL folder or the folder containing FTL Co-op.exe.";
+                }
+                return;
+            }
+            if (manual && copies.Count > 1)
+            {
+                var menu = new ContextMenuStrip();
+                foreach (var copy in copies)
+                {
+                    string label = copy.Name + (copy.InPlace ? " (direct)" : "") + "   " + copy.Target;
+                    menu.Items.Add(label.Replace("&","&&"), null, (s,e) => SelectCopy(copy));
+                }
+                menu.Closed += (s,e) => menu.Dispose();
+                menu.Show(scan,0,scan.Height);
+                return;
+            }
+            SelectCopy(copies[0]);
+            if (copies.Count > 1) status.Text += "\r\nUse Scan for installs to choose another copy.";
+        }
+
+        void SelectNewInstall()
+        {
+            steam.Checked = true;
+            direct.Checked = true;
+        }
+
+        void SelectCopy(Install copy)
+        {
+            selecting = true;
+            try
+            {
+                if (copy.InPlace) game.Text = copy.Target;
+                direct.Checked = copy.InPlace;
+                (copy.SteamEdition ? steam : lan).Checked = true;
+            }
+            finally { selecting = false; }
+            SelectEdition(copy.Target);
+        }
+
+        void SelectEdition(string folder = null)
+        {
+            if (selecting) return;
             foreach (var r in new[] {steam,lan})
             {
                 r.BackColor = PanelColor;
@@ -177,27 +243,43 @@ namespace FtlCoop
             note.Text = steam.Checked ?
                 "Online co-op with a Steam friend. Both players need Steam online and licensed copies of FTL. Includes LAN and two windows." :
                 "Play on a trusted home network or in two windows. Requires the Steam version of FTL. No Steam multiplayer runtime is installed.";
-            target.Text = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                "Programs", Install.Edition(steam.Checked));
-            RefreshAction();
+            target.ReadOnly = direct.Checked;
+            targetBrowse.Enabled = desktop.Visible = !direct.Checked;
+            if (direct.Checked) note.Text = "Steam Play starts the helper and modded game. Uses co-op saves. One game per PC. Clear any custom FTL launch options before playing.";
+            string path = folder ?? (direct.Checked ? game.Text : Install.DefaultFolder(steam.Checked));
+            if (target.Text == path) RefreshAction();
+            else target.Text = path;
         }
 
         void RefreshAction()
         {
             if (busy || completed != null) return;
-            recovery.Visible = remove.Visible = false;
-            apply.Enabled = true;
+            recovery.Visible = false;
+            remove.Visible = true;
+            remove.Enabled = false;
+            apply.Visible = apply.Enabled = true;
             status.ForeColor = Gray;
             try
             {
                 var plan = new Install(steam.Checked,target.Text.Trim());
-                string action = plan.State();
-                apply.Text = action + (steam.Checked ? " Steam" : " LAN");
-                recovery.Visible = remove.Visible = action == "Repair";
-                status.Text = (action == "Install" || action == "Reinstall" ? "Setup creates a separate game copy. Allow 1 GB of space." :
-                    action == "Update" ? "Earlier version found. Your settings, saves and backups will be kept." :
-                    "Repair rebuilds the game from your Steam folder. Settings and saves stay in place.") +
-                    "\r\nMissing dependencies require a verified download from GitHub (up to 20 MB).";
+                string action = displayedAction = direct.Checked ? plan.DirectAction() : plan.State();
+                remove.Enabled = Install.CanRemove(action);
+                recovery.Visible = !direct.Checked && remove.Enabled;
+                apply.Visible = apply.Enabled = action != "Uninstall" && action != "Newer";
+                apply.Text = direct.Checked && action == "Install" ? "Install in Steam" :
+                    action + (steam.Checked ? " Steam" : " LAN");
+                if (action == "Newer")
+                    status.Text = "Installed " + plan.InstalledVersion + " is newer than this setup. Use a matching or newer installer.";
+                else if (action == "Update")
+                    status.Text = "Update from " + plan.InstalledVersion + " to " + Dependency.Version +
+                        ".\r\nYour settings, saves and backups will be kept.";
+                else if (direct.Checked)
+                    status.Text = remove.Enabled ? "Direct install detected. Uninstall keeps saves and profiles. Afterwards, verify FTL's files in Steam." :
+                        "Replaces FTLGame.exe and ftl.dat. Only saves and profiles are backed up. After uninstalling, verify game files in Steam.";
+                else
+                    status.Text = (action == "Repair" ? "Repair rebuilds the game from your Steam folder. Settings and saves stay in place." :
+                        "Setup creates a separate game copy. Allow 1 GB of space.") +
+                        "\r\nMissing dependencies require a verified download from GitHub (up to 20 MB).";
             }
             catch (Exception ex)
             {
@@ -249,7 +331,12 @@ namespace FtlCoop
             {
                 try
                 {
-                    completed.Open();
+                    if (direct.Checked)
+                    {
+                        if (completed.DirectAction() != "Uninstall") throw new IOException("Check the installation and reopen setup.");
+                        Process.Start(new ProcessStartInfo("steam://rungameid/212680") { UseShellExecute = true });
+                    }
+                    else completed.Open();
                     Close();
                 }
                 catch (Exception ex) { MessageBox.Show(this,ex.Message,Text); }
@@ -258,22 +345,28 @@ namespace FtlCoop
             try
             {
                 var plan = new Install(steam.Checked,target.Text.Trim());
-                string mode = plan.State(), source = game.Text.Trim();
+                bool inPlace=direct.Checked;
+                string mode = inPlace ? plan.DirectAction() : plan.State(), source = game.Text.Trim();
+                if (mode != displayedAction || (uninstall ? !Install.CanRemove(mode) : mode == "Uninstall" || mode == "Newer"))
+                {
+                    RefreshAction();
+                    MessageBox.Show(this,"The installation changed. Check the selected action and try again.",Text);
+                    return;
+                }
                 Install.RequireClosed();
-                if (uninstall && MessageBox.Show(this,
+                if (inPlace)
+                {
+                    string warning = uninstall ? "Remove the direct co-op installation? Saves, backups and changed files stay. Verify FTL in Steam before playing again." :
+                        mode == "Update" ? "Update the direct co-op installation? Setup will back up saves and profiles first." :
+                        "Replace FTLGame.exe and ftl.dat in this Steam folder? Only your saves and profiles will be backed up. Restore original files by verifying FTL through Steam.";
+                    if (MessageBox.Show(this,warning+"\r\n\r\n"+plan.Target,Text,MessageBoxButtons.YesNo,MessageBoxIcon.Warning,
+                        MessageBoxDefaultButton.Button2)!=DialogResult.Yes) return;
+                }
+                if (!inPlace && uninstall && MessageBox.Show(this,
                     "Remove the managed files for " + plan.Name + " from\r\n" + plan.Target +
                     "?\r\n\r\nSaves, backups, changed files and preferences will stay.",Text,
                     MessageBoxButtons.YesNo,MessageBoxIcon.Question,MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
-                if (!uninstall)
-                {
-                    Install.CheckSource(source,plan.Target);
-                    if (!apply.Text.StartsWith(mode + " ", StringComparison.Ordinal) && apply.Text != "Reinstall")
-                    {
-                        RefreshAction();
-                        MessageBox.Show(this,"The installation changed. Check the selected action and try again.",Text);
-                        return;
-                    }
-                }
+                if (!inPlace && !uninstall) Install.CheckSource(source,plan.Target);
                 busy = true;
                 foreach (Control c in Controls) c.Enabled = false;
                 status.Enabled = progress.Enabled = progress.Visible = true;
@@ -283,6 +376,24 @@ namespace FtlCoop
                     "Hyperspace 1.23.2 and " + patch + " (up to 20 MB). Setup verifies both files before use.\r\n\r\n" +
                     "For offline setup, place verified copies in\r\n" + Dependency.Cache,
                     Text,MessageBoxButtons.YesNo,MessageBoxIcon.Question) == DialogResult.Yes));
+                if (inPlace)
+                {
+                    string detail=await Task.Run(() => uninstall ? plan.RemoveDirect() :
+                        mode == "Update" ? plan.UpdateDirect(Install.Saves,Install.SaveBackups,report) :
+                        plan.ApplyDirect(Dependency.Cache,Install.Saves,Install.SaveBackups,consent,report));
+                    if (uninstall)
+                    {
+                        status.ForeColor = Aqua;
+                        status.Text = "Uninstalled. In Steam, open FTL > Properties > Installed Files > Verify integrity of game files.";
+                        MessageBox.Show(this,status.Text+"\r\n\r\n"+(detail.Length==0 ? "Saves and backups kept." :
+                            "Changed files kept: "+detail),Text);
+                    }
+                    else
+                    {
+                        ShowCompleted(plan,detail==null ? "No existing saves found." : "Save backup: "+detail);
+                    }
+                    return;
+                }
                 await Task.Run(() => {
                     if (uninstall) plan.Remove();
                     else plan.Apply(source,Dependency.Cache,consent,mode,report);
@@ -301,8 +412,16 @@ namespace FtlCoop
                 if (busy)
                 {
                     busy = progress.Visible = false;
-                    if (completed == null) foreach (Control c in Controls) c.Enabled = true;
-                    else guide.Enabled = licenses.Enabled = close.Enabled = apply.Enabled = true;
+                    if (completed == null)
+                    {
+                        foreach (Control c in Controls) c.Enabled = true;
+                        targetBrowse.Enabled = !direct.Checked;
+                        string message = status.Text;
+                        Color color = status.ForeColor;
+                        RefreshAction();
+                        status.Text = message;
+                        status.ForeColor = color;
+                    }
                 }
             }
         }
@@ -318,18 +437,24 @@ namespace FtlCoop
             catch (Exception ex) { extra = " Check shortcuts. " + ex.Message; }
             if (uninstall)
             {
-                recovery.Visible = remove.Visible = false;
+                recovery.Visible = remove.Enabled = false;
                 status.Text = "Managed files removed. Saves and personal files were kept." + extra;
                 apply.Text = "Reinstall";
                 return;
             }
+            ShowCompleted(plan, (steam.Checked ? "Choose CO-OP and Steam to host or join a friend." :
+                "Choose CO-OP and LAN to host or join with a private code.") + extra);
+        }
+
+        void ShowCompleted(Install plan, string detail)
+        {
             completed = plan;
-            recovery.Visible = remove.Visible = false;
+            recovery.Visible = remove.Visible = close.Visible = false;
             status.ForeColor = Aqua;
-            status.Text = plan.Name + " is ready. Close setup or open the launcher below.\r\n" +
-                (steam.Checked ? "Both players choose Steam. One hosts and the other selects their name." : "Host a game and send the private invite directly to your partner.") + extra;
-            close.Text = "Finish";
-            apply.Text = "Open launcher";
+            status.Text = plan.Name + " is ready. Click Open game to start FTL.\r\n" + detail;
+            guide.Enabled = licenses.Enabled = apply.Enabled = true;
+            apply.Visible = true;
+            apply.Text = "Open game";
         }
     }
 }

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.6.0-beta.11 (unreleased)
+
+- Host, join, invite Steam friends and choose co-op difficulty from FTL's main menu. Link both games to start or continue together.
+- Default to direct Steam installation on clean systems. Detect existing installs and offer Update or Uninstall. Back up saves and profiles before changing a direct install.
+- Explain lobby mismatches, compare unpacked game data when archives differ and rebuild separate game copies on Repair.
+- Resize the desktop helper by dragging an edge or corner. Use the tray for diagnostics.
+
 ## 0.6.0-beta.10 - connection and recovery feedback
 
 - First public Windows prerelease with Steam friends and LAN / Local in one installer.

@@ -25,11 +25,11 @@ namespace FtlCoop
     static class SessionInfo
     {
         // HELLO also carries file manifests. Only display a strictly bounded version and edition.
-        static readonly Regex Prefix = new Regex(@"^[0-9]{1,3}/([0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}-beta\.[0-9]{1,4})/(coop(?:_steam)?)/");
+        static readonly Regex Prefix = new Regex(@"^[0-9]{1,3}/([0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}-(?:alpha|beta)\.[0-9]{1,4})/(coop(?:_fleet)?(?:_steam)?)/");
         public static string Label(string data)
         {
             var m = Prefix.Match(data ?? "");
-            return m.Success ? m.Groups[1].Value + (m.Groups[2].Value == "coop" ? " LAN" : " Steam") : "unknown";
+            return m.Success ? m.Groups[1].Value + (m.Groups[2].Value.EndsWith("_steam", StringComparison.Ordinal) ? " Steam" : " LAN") : "unknown";
         }
         static readonly Regex FileField = new Regex(@"^(ftl\.dat|Hyperspace\.dll)\|[0-9A-F]{2}(?:-[0-9A-F]{2}){31}\z");
         // Short local file fingerprints for comparing two F9 exports. Never
@@ -94,12 +94,13 @@ namespace FtlCoop
             var a = Prefix.Match(local ?? "");
             var b = Prefix.Match(peer ?? "");
             if (!a.Success || !b.Success) return "Install the same version and edition on both PCs.";
+            if (a.Groups[2].Value.Contains("_fleet") != b.Groups[2].Value.Contains("_fleet")) return "Fleet Combat needs the same prototype on both PCs. Keep the public beta separate.";
             if (a.Groups[2].Value != b.Groups[2].Value) return "Choose the same edition on both PCs. Steam and LAN installs use separate saves.";
             var mine = a.Groups[1].Value;
             var theirs = b.Groups[1].Value;
             if (mine == theirs) return "Game files differ. Repair both copies with the same installer and matching FTL files.";
-            var x = new Version(mine.Replace("-beta.", "."));
-            var y = new Version(theirs.Replace("-beta.", "."));
+            var x = new Version(mine.Replace("-beta.", ".").Replace("-alpha.", "."));
+            var y = new Version(theirs.Replace("-beta.", ".").Replace("-alpha.", "."));
             return (x < y ? "Your PC" : "Your ally's PC") + " has the older build. Close both launchers and use the same installer.";
         }
         public static string Advice(int warning)
@@ -124,6 +125,40 @@ namespace FtlCoop
     // Never copy game logs, exception text, invite codes, account IDs or the contents of a save.
     sealed class SessionReport
     {
+        internal enum Profile { Unchecked, Present, Missing, Empty, Unfinished, Unavailable }
+        internal Profile Primary, Secondary;
+
+        // Only inspect closed games. A normal Hyperspace save briefly stages a .new
+        // file and can log a vanilla FTL warning even when the rename succeeds.
+        internal static Profile CheckProfile(string folder, string prefix)
+        {
+            if (string.IsNullOrWhiteSpace(folder)) return Profile.Unavailable;
+            try
+            {
+                string path = Path.Combine(folder, "hs_" + prefix + "_prof");
+                try
+                {
+                    File.GetAttributes(path + ".new.sav");
+                    return Profile.Unfinished;
+                }
+                catch (FileNotFoundException) { }
+                var profile = new FileInfo(path + ".sav");
+                if ((File.GetAttributes(profile.FullName) & (FileAttributes.Directory | FileAttributes.ReparsePoint)) != 0)
+                    return Profile.Unavailable;
+                return profile.Length > 0 ? Profile.Present : Profile.Empty;
+            }
+            catch (FileNotFoundException) { return Profile.Missing; }
+            catch (DirectoryNotFoundException) { return Profile.Missing; }
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is System.Security.SecurityException)
+            { return Profile.Unavailable; }
+        }
+
+        internal bool ProfileWarning
+        {
+            get { return (Primary != Profile.Unchecked && Primary != Profile.Present) ||
+                         (Secondary != Profile.Unchecked && Secondary != Profile.Present); }
+        }
+
         const int Limit = 600;
         readonly Queue<string> rows = new Queue<string>();
         readonly Guid session;
@@ -152,7 +187,8 @@ namespace FtlCoop
                 "FTL Co-op " + Dependency.Version + " / build " + build + " / protocol " + LobbyLink.Protocol,
                 "Hyperspace 1.23.2 / runtime FTL 1.6.9 / Windows " + Environment.OSVersion.Version,
                 "Session " + session.ToString("N"),
-                "Outcome " + reason + " / exit code " + (code.HasValue ? code.Value.ToString() : "unknown"),
+                "Outcome " + reason + " / exit code " + (code.HasValue ? code.Value.ToString() : "unknown") +
+                    " / profile " + Primary + " / second profile " + Secondary,
                 "Peak ping (ms) " + maxPing + " / most drops on a link " + maxDrops,
                 "Warnings observed " + (warnings == 0 ? "none" : string.Join(",", Enumerable.Range(1,7).Where(i => (warnings & (1 << i)) != 0))),
                 "Warning 0 none, 1 beacon, 2 balance, 3 enemy hull, 4 settings, 5 checkpoint, 6 enemy conflict, 7 different runs",

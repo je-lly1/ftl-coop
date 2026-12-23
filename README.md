@@ -41,7 +41,9 @@ Missiles and bombs always charge at their usual speed.
 
 Tick **Veteran enemies** for a tougher opponent in about one in five shared fights. Look for **VETERAN** next to **TARGET**. A veteran gets an extra shield layer, two extra bars of engine power or an upgraded weapon. Beating one pays **25% more scrap**.
 
-## How to play
+## How to play the published beta.10
+
+Building beta.11 from source? See the [in-game lobby and Steam installation guide](docs/GUIDE.md#choose-an-edition).
 
 1. You both need a Steam copy of FTL. Back up your saves, close FTL and run the same unsigned installer on both PCs. Choose the same edition, install to a separate folder and allow the verified downloads.
 2. **Steam friends** — Both choose **Steam**. One clicks **Host on Steam** and the other picks their friend under **Join a game**.<br>
@@ -59,7 +61,7 @@ Use 64-bit Windows, PowerShell and Visual Studio Build Tools with Roslyn and the
 .\scripts\build-launcher.ps1
 ```
 
-Output goes to `dist\v0.6.0-beta.10\FTL Co-op.exe`.
+Output goes to `dist\v0.6.0-beta.11\FTL Co-op.exe`.
 
 For the combined installer, add the Visual C++ x64 build tools and supply your own Steamworks SDK 1.65 archive from Valve.
 
@@ -67,7 +69,7 @@ For the combined installer, add the Visual C++ x64 build tools and supply your o
 .\scripts\build-installer.ps1 -SteamSdkZip 'C:\path\to\steamworks_sdk_165.zip'
 ```
 
-Output goes to `dist\private-steam\setup-0.6.0-beta.10\FTL-Coop-Setup.exe`.
+Output goes to `dist\private-steam\setup-0.6.0-beta.11\FTL-Coop-Setup.exe`.
 
 </details>
 

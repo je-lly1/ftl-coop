@@ -13,7 +13,7 @@
 -- Layout
 ---------------------------------------------------------------------------------------
 local MAGIC = {0x46544C43, 0x4F4F5031, 0x5AC35AC3, 0x1D2E3F40}
-local VERSION = 8
+local VERSION = 9
 local WORDS = 4192
 local OUT, ROLE, CONNECTED, PEER = 8, 2096, 2097, 2104
 local PING, JITTER = 2098, 2099 -- milliseconds, measured by the bridge
@@ -2170,6 +2170,7 @@ local function publish(inRun, seed)
             packText(words, at + 3, choice.text, CHOICE_TEXT_WORDS)
         end
     end
+    more.publishLobby(words,inRun)
     words[FRAME_WORDS - 1] = checksum(words)
     for i = 0, FRAME_WORDS - 1 do
         if state.written[i] ~= words[i] then
@@ -2284,7 +2285,11 @@ more.BETTER = {
 more.SHIELDS, more.ENGINES, more.WEAPONS, more.TELEPORTER = 0, 1, 3, 9
 
 function more.syncRules()
-    local word = box[ROLE] == HOST and math.tointeger(box[more.SETTINGS]) or state.linked and state.peer.words[more.RULES] or 0
+    local word = (math.tointeger(box[more.SETTINGS]) or 0) & 0x1FF
+    if box[ROLE] ~= HOST then
+        local remote = state.linked and state.peer.words[more.RULES] or 0
+        word = remote & 0x100 ~= 0 and remote or state.rules or word
+    end
     if word and word & 0x100 ~= 0 then state.rules = word end
 end
 
@@ -3112,7 +3117,9 @@ script.on_internal_event(events.GET_RUN_SEED, function(isCustom, seed)
     return isCustom, seed
 end)
 
+-- @include lobby.lua
 local function statusText()
+    if more.menuHelper() then return more.menuStatus() end
     if box[ROLE] == 0 then return "CO-OP: bridge not running" end
     if Hyperspace.App.menu.shipBuilder.bOpen then
         return more.hangarBlock() or "CO-OP: settings match - ready to start"
@@ -3196,6 +3203,7 @@ end)
 
 -- A click on the view makes it large or small again
 script.on_internal_event(events.ON_MOUSE_L_BUTTON_DOWN, function(windowX, windowY)
+    if more.lobbyClick() then return Chain.PREEMPT end
     local mouse = Hyperspace.Mouse.position
     local x, y = mouse.x, mouse.y
     if Hyperspace.App.menu.shipBuilder.bOpen then
@@ -3247,6 +3255,7 @@ end)
 
 -- ON_MOUSE_MOVE runs before FTL updates the hover. Validate on the next tick.
 script.on_internal_event(events.ON_MOUSE_MOVE, function(windowX, windowY)
+    more.menuMoved()
     local t = state.travel
     if t and t.request and box[CLICK] == -t.request then
         t.hovered = near(windowX, windowY, t.point, 1)
@@ -3255,6 +3264,7 @@ script.on_internal_event(events.ON_MOUSE_MOVE, function(windowX, windowY)
 end)
 
 script.on_internal_event(events.ON_KEY_DOWN, function(key)
+    if key==27 and more.closeLobby() then return Chain.PREEMPT end
     local digit = int(key) - 48
     if digit < 1 or digit > 9 then return Chain.CONTINUE end
     local app = Hyperspace.App

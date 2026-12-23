@@ -8,6 +8,9 @@ namespace FtlCoop
 {
     static class InstallGuard
     {
+        internal const string DirectMarker = "ftl-coop-direct.txt";
+        internal const string DirectGame = "FTLGame-Coop.exe";
+
         const string Receipt = "ftl-coop-files.txt";
         static readonly string[] Managed = { "FTLGame.exe", "ftl.dat", "steam_api.dll", "steam_wrapper.dll", "bass.dll", "bassmix.dll", "Hyperspace.dll", "xinput1_4.dll", "save-name.txt", "coop-version.txt" };
 
@@ -60,6 +63,11 @@ namespace FtlCoop
         // The receipt detects local changes. It is not an independent signature on the installation.
         public static bool Matches(string dir, string prefix)
         {
+            return MatchesGame(dir, prefix, false);
+        }
+
+        public static bool MatchesGame(string dir, string prefix, bool direct)
+        {
             Validate(dir, prefix);
             var file = Path.Combine(dir, Receipt);
             if (!File.Exists(file)) return false;
@@ -68,10 +76,23 @@ namespace FtlCoop
                 if (!File.Exists(Path.Combine(dir, required))) return false;
             foreach (var name in Managed)
             {
-                var path = Path.Combine(dir, name);
+                var path = Path.Combine(dir, direct && name == "FTLGame.exe" ? DirectGame : name);
                 if (File.Exists(path) && !recorded.Remove(name + "|" + Hash(path))) return false;
             }
             return recorded.Count == 0;
+        }
+
+        internal static void WriteReceipt(string stage, string directSource = null)
+        {
+            var lines = new List<string>();
+            foreach (string name in Managed)
+            {
+                string file = Path.Combine(stage,name);
+                if (directSource != null && name != "ftl.dat" && name != "coop-version.txt")
+                    file = Path.Combine(directSource,name == "FTLGame.exe" ? DirectGame : name);
+                if (File.Exists(file)) lines.Add(name + "|" + Hash(file));
+            }
+            File.WriteAllLines(Path.Combine(stage,Receipt),lines);
         }
 
         public static void Publish(string stage, string dir, string prefix)
@@ -79,7 +100,7 @@ namespace FtlCoop
             Validate(dir, prefix);
             string settings = Path.Combine(dir,"settings.ini");
             if (File.Exists(settings)) File.Copy(settings, Path.Combine(stage,"settings.ini"));
-            File.WriteAllLines(Path.Combine(stage,Receipt), Managed.Where(f => File.Exists(Path.Combine(stage,f))).Select(f => f + "|" + Hash(Path.Combine(stage,f))));
+            WriteReceipt(stage);
             string backup = dir + ".previous-" + Guid.NewGuid().ToString("N");
             bool existing = Directory.Exists(dir);
             if (existing) Directory.Move(dir, backup);

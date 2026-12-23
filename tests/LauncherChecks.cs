@@ -126,6 +126,8 @@ namespace FtlCoop
                     Require((Compatibility)Field("comparison").GetValue(f)==result,"HELLO classification");
                     if(result==Compatibility.Archive) Require(Field("allyDigest").GetValue(f)!=null,"Content message");
                     Require(Ready(f).Enabled==match,"Unexpected Ready state");
+                    if(!match) Require(((string)Call(f,"MenuCompatibility")).Contains("FTL data differs"),
+                        "In-game lobby did not explain the archive mismatch");
                     Require((Field("partner").GetValue(f)!=null)==match,"Checkpoint identity");
                 }
                 if(result==Compatibility.Archive)
@@ -134,6 +136,13 @@ namespace FtlCoop
                     CheckLayout(host,new Rectangle(0,0,2560,1400),match?"large":"warning");
                     Require(Ready(host).Enabled==match,"Lost lobby state while moving");
                     if(match) CheckResize(guest);
+                }
+                foreach(var f in forms)
+                {
+                    Call(f,"MenuAction",8,0);
+                    Require((bool)Field("meReady").GetValue(f)==match,"In-game Ready gate");
+                    Call(f,"MenuAction",8,0);
+                    Require(!(bool)Field("meReady").GetValue(f),"In-game Unready");
                 }
                 Console.WriteLine(result+" Ready="+match);
             }
@@ -150,6 +159,13 @@ namespace FtlCoop
         {
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
+            foreach(bool direct in new[]{false,true})
+            {
+                Require(Launcher.OpenTitle(direct,new string[0],false),"Default launch bypassed title");
+                Require(!Launcher.OpenTitle(direct,new[]{"--launcher"},false),"Recovery launched FTL");
+                Require(!Launcher.OpenTitle(direct,new string[0],true),"Pending restore launched FTL");
+            }
+            Require(Launcher.OpenTitle(true,new[]{"--host"},false),"Steam argument used as a lobby command");
             using(var host=Create("host"))
             using(var guest=Create("guest"))
             {

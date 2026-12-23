@@ -109,6 +109,8 @@ namespace FtlCoop
                     if (!SteamAPI_ISteamNetworkingUtils_SetGlobalCallback_SteamNetConnectionStatusChanged(utils, Marshal.GetFunctionPointerForDelegate(statusChanged)))
                         return "Steam could not register its networking callback.";
                     SteamAPI_ISteamNetworkingUtils_InitRelayNetworkAccess(utils);
+                    joinCallback = MakeCallback();
+                    SteamAPI_RegisterCallback(joinCallback, JoinRequested);
                     pump = new Thread(Pump) { IsBackground = true, Name = "Steam" };
                     running = true;
                     try { pump.Start(); }
@@ -154,6 +156,13 @@ namespace FtlCoop
 
         static void Shutdown()
         {
+            if (joinCallback != IntPtr.Zero)
+            {
+                SteamAPI_UnregisterCallback(joinCallback);
+                Marshal.FreeHGlobal(joinCallback);
+                joinCallback = IntPtr.Zero;
+            }
+            acceptedFriend = 0;
             Me = 0;
             sockets = utils = friends = user = apps = appUtils = IntPtr.Zero;
             SteamAPI_Shutdown();
@@ -399,6 +408,86 @@ namespace FtlCoop
             public bool Hosting; // else only playing FTL, possibly hosting before Steam has told us
         }
 
+        // GameRichPresenceJoinRequested_t, SDK 1.65. Keep the regular
+        // callback pump for the networking sockets and relay certificate.
+        const int JoinRequested = 337, JoinSize = 8 + 256;
+        static IntPtr joinCallback;
+        static ulong acceptedFriend;
+        static DateTime acceptedUntil;
+
+        internal static string InviteText(ulong host)
+        {
+            return "+ftlcoop_join " + host.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        }
+
+        // Never interpret command-line arguments. Compare the complete,
+        // NUL-terminated payload to the identity Steam supplied separately.
+        internal static ulong ReadInvite(IntPtr data)
+        {
+            if (data == IntPtr.Zero) return 0;
+            ulong sender = unchecked((ulong)Marshal.ReadInt64(data));
+            if (sender == 0) return 0;
+            string expected = InviteText(sender);
+            for (int i=0; i<expected.Length; i++)
+                if (Marshal.ReadByte(data, 8+i) != expected[i]) return 0;
+            return Marshal.ReadByte(data, 8+expected.Length)==0 ? sender : 0;
+        }
+
+        [UnmanagedFunctionPointer(C)] delegate void RunJoin(IntPtr self, IntPtr data);
+        [UnmanagedFunctionPointer(C)] delegate int JoinBytes(IntPtr self);
+        static readonly RunJoin onJoin = (self,data) =>
+        {
+            // Called inside Pump under gate. No UI or Steam reentry here.
+            ulong sender = ReadInvite(data);
+            if (sender != 0 && sender != Me)
+            {
+                acceptedFriend = sender;
+                acceptedUntil = DateTime.UtcNow.AddSeconds(90);
+            }
+        };
+        static readonly JoinBytes joinBytes = self => JoinSize;
+
+        static IntPtr MakeCallback()
+        {
+            // SDK CCallbackBase on Windows x64: vptr, flags, padding, ID.
+            // Both Run overloads have the same first two arguments on x64.
+            // The trailing three pointers form the vtable, rooted above.
+            if (IntPtr.Size != 8) throw new PlatformNotSupportedException();
+            var run = Marshal.GetFunctionPointerForDelegate(onJoin);
+            var size = Marshal.GetFunctionPointerForDelegate(joinBytes);
+            var obj = Marshal.AllocHGlobal(40);
+            Marshal.WriteIntPtr(obj, IntPtr.Add(obj,16));
+            Marshal.WriteInt32(obj,8,0);
+            Marshal.WriteInt32(obj,12,JoinRequested);
+            Marshal.WriteIntPtr(obj,16,run);
+            Marshal.WriteIntPtr(obj,24,run);
+            Marshal.WriteIntPtr(obj,32,size);
+            return obj;
+        }
+
+        public static Friend TakeInvite()
+        {
+            lock (gate)
+            {
+                ulong sender = acceptedFriend;
+                acceptedFriend = 0;
+                if (!running || sender==0 || DateTime.UtcNow>=acceptedUntil || !IsFriend(sender)) return null;
+                return new Friend { Id=sender, Name=Text(SteamAPI_ISteamFriends_GetFriendPersonaName(friends,sender)) };
+            }
+        }
+
+        public static bool InviteFriend(ulong id)
+        {
+            lock (gate)
+            {
+                var game = new byte[32];
+                return running && id!=0 && id!=Me && CheckAccess()==null && IsFriend(id)
+                    && SteamAPI_ISteamFriends_GetFriendGamePlayed(friends,id,game)
+                    && (BitConverter.ToUInt64(game,0)&0xffffff)==AppId
+                    && SteamAPI_ISteamFriends_InviteUserToGame(friends,id,InviteText(Me));
+            }
+        }
+
         static int asked;
 
         /// <summary>Steam friends in FTL, the ones hosting a co-op lobby first.</summary>
@@ -433,14 +522,22 @@ namespace FtlCoop
             lock (gate) return running && SteamAPI_ISteamFriends_GetFriendRelationship(friends, id) == 3;
         }
 
-        /// <summary>Tells friends' launchers that this player hosts a lobby; they list it under Join.</summary>
+        // Steam's Friends menu uses "connect". The private host flag only
+        // sorts the in-game list. Empty values remove all three keys.
+        internal static void WriteHostingPresence(ulong host, Action<string,string> set)
+        {
+            set("connect", host != 0 ? InviteText(host) : "");
+            set(PresenceKey, host != 0 ? "host" : "");
+            set("status", host != 0 ? "Hosting FTL co-op" : "");
+        }
+
         public static void SetHosting(bool on)
         {
             lock (gate)
             {
                 if (!running) return;
-                SteamAPI_ISteamFriends_SetRichPresence(friends, PresenceKey, on ? "host" : "");
-                SteamAPI_ISteamFriends_SetRichPresence(friends, "status", on ? "Hosting FTL co-op" : "");
+                WriteHostingPresence(on ? Me : 0, (key,value) =>
+                    SteamAPI_ISteamFriends_SetRichPresence(friends,key,value));
             }
         }
 
@@ -462,6 +559,9 @@ namespace FtlCoop
         [DllImport(Dll, CallingConvention = C)] static extern int SteamAPI_InitFlat(byte[] error);
         [DllImport(Dll, CallingConvention = C)] static extern void SteamAPI_Shutdown();
         [DllImport(Dll, CallingConvention = C)] static extern void SteamAPI_RunCallbacks();
+        [DllImport(Dll, CallingConvention = C)] static extern void SteamAPI_RegisterCallback(IntPtr callback, int id);
+        [DllImport(Dll, CallingConvention = C)] static extern void SteamAPI_UnregisterCallback(IntPtr callback);
+        [DllImport(Dll, CallingConvention = C)] [return: MarshalAs(UnmanagedType.I1)] static extern bool SteamAPI_ISteamFriends_InviteUserToGame(IntPtr self, ulong id, string connect);
         [DllImport(Dll, CallingConvention = C)] static extern IntPtr SteamAPI_SteamNetworkingSockets_SteamAPI_v013();
         [DllImport(Dll, CallingConvention = C)] static extern IntPtr SteamAPI_SteamNetworkingUtils_SteamAPI_v004();
         [DllImport(Dll, CallingConvention = C)] static extern IntPtr SteamAPI_SteamFriends_v018();

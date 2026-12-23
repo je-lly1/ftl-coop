@@ -11,7 +11,7 @@ using System.Text.RegularExpressions;
 namespace FtlCoop
 {
     // Only fixed, compiled-in file names are ever written. No network-sourced executables.
-    sealed class Install
+    sealed partial class Install
     {
         internal const string Exe = "FTL Co-op.exe", Dll = "steam_api64.dll";
         const string Marker = "ftl-coop-install.txt", Source = "ftl-folder.txt";
@@ -37,7 +37,7 @@ namespace FtlCoop
         internal readonly string Name;
         internal readonly string Target;
         internal string Launcher { get { return Path.Combine(Target, Exe); } }
-        internal static string Edition(bool steam) { return steam ? "FTL Co-op Steam" : "FTL Co-op LAN"; }
+        internal static string Edition(bool steam) { return Dependency.InstallName(steam); }
 
         internal static byte[] Read(string name)
         {
@@ -65,7 +65,7 @@ namespace FtlCoop
         {
             steam = useSteam;
             Name = Edition(steam);
-            prefix = steam ? "coop_steam" : "coop";
+            prefix = Dependency.SavePrefix(steam);
             if (!Regex.IsMatch(target, @"^[a-zA-Z]:[\\/]")) throw new IOException("Choose a full local installation path.");
             Target = InstallGuard.Safe(target);
             var pins = Encoding.ASCII.GetString(Read("pins")).Split(new[] {'\r','\n'}, StringSplitOptions.RemoveEmptyEntries);
@@ -83,7 +83,7 @@ namespace FtlCoop
 
         internal static void RequireClosed()
         {
-            foreach (var name in new[] { "FTL Co-op", "FTLGame" })
+            foreach (var name in new[] { "FTL Co-op", "FTLGame", "FTLGame-Coop" })
                 if (Process.GetProcessesByName(name).Length > 0)
                     throw new IOException("Close FTL and quit FTL Co-op from the notification area first.");
         }
@@ -99,7 +99,41 @@ namespace FtlCoop
                 throw new IOException("Linked files and junctions are not supported here. Choose another folder.");
         }
 
-        // A beta.2 upgrade requires the exact known launcher AND the same save prefix.
+        internal string InstalledVersion { get; private set; }
+
+        // Early alphas reused a file version. Compare the product release and
+        // prerelease number numerically, without loading any installed code.
+        static (Version, int, int)? Release(string value)
+        {
+            var match = Regex.Match(value ?? "", @"^(\d+\.\d+\.\d+)(?:-(alpha|beta)\.(\d+))?$");
+            Version version;
+            int number;
+            if (!match.Success || !Version.TryParse(match.Groups[1].Value, out version)) return null;
+            if (!match.Groups[2].Success) return (version, 2, 0);
+            if (!int.TryParse(match.Groups[3].Value, out number)) return null;
+            return (version, match.Groups[2].Value == "beta" ? 1 : 0, number);
+        }
+
+        string MaintenanceAction(string file, string fallback)
+        {
+            InstalledVersion = null;
+            if (!File.Exists(file)) return fallback;
+            RejectLink(file);
+            var info = FileVersionInfo.GetVersionInfo(file);
+            var installed = Release(info.ProductVersion);
+            var offered = Release(Dependency.Version);
+            if (info.ProductName != Name || installed == null || offered == null) return fallback;
+            InstalledVersion = info.ProductVersion;
+            int comparison = installed.Value.CompareTo(offered.Value);
+            return comparison < 0 ? "Update" : comparison > 0 ? "Newer" : fallback;
+        }
+
+        internal static bool CanRemove(string action)
+        {
+            return action == "Repair" || action == "Update" || action == "Newer" || action == "Uninstall";
+        }
+
+        // Legacy releases use pinned launcher hashes. Newer ones carry a product version.
         internal string State()
         {
             InstallGuard.Safe(Target);
@@ -115,8 +149,7 @@ namespace FtlCoop
             string receipt = Path.Combine(Target, Marker);
             foreach (string file in payload.Keys.Concat(new[] { Marker, Source }))
                 if (Directory.Exists(Path.Combine(Target,file))) throw new IOException("A folder conflicts with " + file + ". Choose a separate location.");
-            // Existing Steam installs used a different display name on the receipt.
-            string edition = Regex.Escape(Name) + (steam ? @"(?: \(Private\))?" : "");
+            string edition = Regex.Escape(Name);
             bool known = File.Exists(receipt) && new FileInfo(receipt).Length < 256 &&
                 Regex.IsMatch(File.ReadAllText(receipt), "^" + edition + "\n[A-F0-9]{64}$");
             foreach (var game in new[] { "game", "game-2" })
@@ -138,12 +171,12 @@ namespace FtlCoop
                     installed == (steam ? Steam9 : Lan9)) return "Update";
             }
             if (known) return !File.Exists(Launcher) && !File.Exists(Path.Combine(Target,"game","ftl-coop-files.txt"))
-                ? "Reinstall" : "Repair";
+                ? "Reinstall" : MaintenanceAction(Launcher, "Repair");
             if (!File.Exists(receipt) && File.Exists(Launcher) && new FileInfo(Launcher).Length < 16000000 &&
                 Digest(File.ReadAllBytes(Launcher)) == (steam ? Steam2 : Lan2) &&
                 File.Exists(Path.Combine(Target, "game", Setup.SaveNameFile)) &&
                 File.Exists(Path.Combine(Target, "game", "ftl-coop-files.txt"))) return "Update";
-            throw new IOException("Choose an empty folder or a matching beta.2 through beta.10 installation. Existing files were left alone.");
+            throw new IOException("Choose an empty folder or a matching FTL Co-op installation. Existing files were left alone.");
         }
 
         internal static Dependency CheckSource(string ftl, string target)
@@ -162,9 +195,11 @@ namespace FtlCoop
         }
 
         // Every replacement has an inverse. The old game and any changed files remain recoverable.
-        void Commit(string stage, List<string> names)
+        void Commit(string stage, List<string> names, Action verifyDirect = null)
         {
-            string previous = Path.Combine(Target, "previous-" + Guid.NewGuid().ToString("N"));
+            // Direct updates only need temporary rollback files during the transaction.
+            string previous = verifyDirect == null ? Path.Combine(Target, "previous-" + Guid.NewGuid().ToString("N"))
+                : Path.Combine(stage, "rollback");
             var undo = new Stack<Action>();
             try
             {
@@ -182,6 +217,7 @@ namespace FtlCoop
                     Move(staged, current);
                     undo.Push(() => Move(current, staged));
                 }
+                if (verifyDirect != null) verifyDirect();
             }
             catch
             {
@@ -202,7 +238,7 @@ namespace FtlCoop
         internal string RecoveryFiles(bool clean)
         {
             RequireClosed();
-            if (State() != "Repair") throw new IOException("Finish setup first.");
+            if (!CanRemove(State())) throw new IOException("Finish setup first.");
             var root = Directory.GetParent(Target);
             string label = Path.GetFileName(Target) + ".stage-";
             var lines = new List<string>();
@@ -251,6 +287,7 @@ namespace FtlCoop
         internal void Apply(string source, string cache, Func<string,bool> consent, string expected, Action<string> report)
         {
             RequireClosed();
+            if (expected == "Newer") throw new IOException("This copy is newer than setup. Use a matching or newer installer.");
             if (State() != expected) throw new IOException("The installation changed. Check the folder again.");
             string ftl = InstallGuard.Safe(source);
             Dependency patch = CheckSource(source, Target);
@@ -339,7 +376,7 @@ namespace FtlCoop
         internal void Remove()
         {
             RequireClosed();
-            if (State() != "Repair") throw new IOException("Only installations created by this setup can be removed here.");
+            if (!CanRemove(State())) throw new IOException("Only installations created by this setup can be removed here.");
             foreach (string name in new[] { "game", "game-2" })
             {
                 string folder = Path.Combine(Target,name);

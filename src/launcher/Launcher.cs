@@ -17,14 +17,14 @@ using static FtlCoop.GameLocation;
 namespace FtlCoop
 {
     /// <summary>
-    /// Installs the modded copy of FTL. Then one player hosts a lobby and the other joins it; when both are
-    /// ready, the host starts FTL on both PCs, and this window links the two games while they play.
+    /// Runs the title-screen lobby and game link. The desktop window also handles
+    /// setup, recovery and the optional two-window session.
     /// </summary>
-    sealed class Launcher : Form
+    sealed partial class Launcher : Form
     {
         const string Title = "FTL Co-op", ExeName = Title + ".exe", FtlFolderFile = "ftl-folder.txt", NameFile = "player-name.txt", DifficultyFile = "difficulty.txt", NetworkFile = "network.txt";
-        internal static readonly string SavePrefix = Steam.Enabled ? "coop_steam" : "coop";
-        static readonly string InstallName = Steam.Enabled ? Title + " Steam" : Title + " LAN";
+        internal static readonly string SavePrefix = Dependency.SavePrefix(Steam.Enabled);
+        static readonly string InstallName = Dependency.InstallName(Steam.Enabled);
         const int PageWidth = 960, PageHeight = 540;
 
         readonly string home;
@@ -32,6 +32,9 @@ namespace FtlCoop
         float scale;
         Size automaticSize;
         readonly List<Action> layout = new List<Action>();
+        static readonly bool Direct = string.Equals(Path.GetFileName(Application.ExecutablePath), "FTLGame.exe", StringComparison.OrdinalIgnoreCase);
+        static string GameBinary { get { return Direct ? InstallGuard.DirectGame : "FTLGame.exe"; } }
+        static string Runtime { get { return Path.Combine(Application.StartupPath, "steam_api64.dll"); } }
         readonly Parts parts = new Parts { Script = Resource("coop.lua") };
         readonly List<Bridge> bridges = new List<Bridge>();
         readonly List<Process> games = new List<Process>();
@@ -44,7 +47,7 @@ namespace FtlCoop
         readonly Backups backups;
         UdpClient finder, answerer;
         TcpListener listener;
-        bool working, inGame, leaving, toldTray;
+        bool working, inGame, leaving, toldTray, soloStart;
         Stage page;
         TextItem status, hint;
         Action refresh; // updates what the page shows
@@ -76,6 +79,7 @@ namespace FtlCoop
         bool peerPending;
         int level = Rules.Normal; // the co-op difficulty, chosen by the host
         bool veterans;
+        int SelectedRules { get { return Rules.Encode(level, veterans); } }
         int hostRules; // as the host chose them, when we are the guest; see Rules.Encode
         string savesNews;
         Backup chosen;
@@ -86,7 +90,13 @@ namespace FtlCoop
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
             // Different installation directories of one edition share Continue.
-            if (Setup.Installed(Path.Combine(Application.StartupPath, "game")) == 0)
+            if (Direct && (!File.Exists(Path.Combine(Application.StartupPath, InstallGuard.DirectMarker)) ||
+                Setup.Installed(Application.StartupPath) == 0))
+            {
+                MessageBox.Show("Incomplete direct installation. Run setup to uninstall, then verify FTL in Steam.", Title);
+                return;
+            }
+            if (!Direct && Setup.Installed(Path.Combine(Application.StartupPath, "game")) == 0)
             {
                 Application.Run(new Launcher(args));
                 return;
@@ -114,9 +124,31 @@ namespace FtlCoop
             using (var ms = new MemoryStream()) { s.CopyTo(ms); return ms.ToArray(); }
         }
 
+        // Steam expands %command% to the original game path and any extra
+        // arguments. Never run that path or parse its arguments as lobby commands.
+        internal static bool SteamPlay(string[] args)
+        {
+            return Steam.Enabled && Steam.AppId == Steam.FtlAppId &&
+                args.Length > 0 && args[0] == "--steam-play";
+        }
+
+        internal static bool OpenTitle(bool direct, string[] args, bool pendingRestore)
+        {
+            if (pendingRestore) return false;
+            if (direct) return args.Length != 1 || args[0] != "--launcher";
+            return args.Length == 0 || SteamPlay(args);
+        }
+
+        internal static string SteamLaunchOptions(string path)
+        {
+            return "\"" + path + "\" --steam-play %command%";
+        }
+
         Launcher(string[] args)
         {
-            home = Path.GetDirectoryName(Application.ExecutablePath);
+            home = Direct ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                "FTL Co-op", InstallName + " Direct") : Path.GetDirectoryName(Application.ExecutablePath);
+            if (Direct) Directory.CreateDirectory(home);
             Text = Title + " v" + Dependency.Version + (Steam.Enabled ? " - STEAM" : " - LAN");
             KeyPreview = true;
             KeyDown += (s, e) => { if (e.KeyCode == Keys.F9) { e.Handled = true; ReportFile(); } };
@@ -148,6 +180,16 @@ namespace FtlCoop
 
             var menu = new ContextMenuStrip();
             menu.Items.Add("Open " + Title, null, (s, e) => FromTray());
+            if (!Direct && Steam.Enabled && Steam.AppId == Steam.FtlAppId && Setup.Installed(GameDir) != 0)
+                menu.Items.Add("Copy FTL Steam launch options", null, (s,e) =>
+                {
+                    try
+                    {
+                        Clipboard.SetText(SteamLaunchOptions(Application.ExecutablePath));
+                        tray.ShowBalloonTip(5000, Title, "Paste in Steam under FTL > Properties > General > Launch Options.", ToolTipIcon.Info);
+                    }
+                    catch (ExternalException) { Problem("Clipboard busy. Try copying the launch options again."); }
+                });
             menu.Items.Add("Open local reports", null, (s, e) => {
                 try {
                     Directory.CreateDirectory(SessionReport.Folder);
@@ -158,8 +200,8 @@ namespace FtlCoop
             menu.Items.Add("Quit", null, (s, e) => Quit());
             tray = new NotifyIcon { Icon = Icon, Text = Title, Visible = true, ContextMenuStrip = menu };
             tray.DoubleClick += (s, e) => FromTray();
-            FormClosed += (s, e) => { tray.Visible = false; tray.Dispose(); CloseLobby(); Steam.Stop(); };
-            Resize += (s, e) => { if (WindowState == FormWindowState.Minimized && inGame) ToTray(); };
+            FormClosed += (s, e) => { EndMenu(); tray.Visible = false; tray.Dispose(); CloseLobby(); Steam.Stop(); };
+            Resize += (s, e) => { if (WindowState == FormWindowState.Minimized && (inGame || menuGame != null)) ToTray(); };
 
             timer.Tick += (s, e) => Tick();
             timer.Start();
@@ -169,8 +211,41 @@ namespace FtlCoop
             string preference = Path.Combine(home, NetworkFile);
             steamMode = Steam.Enabled && (!File.Exists(preference) || File.ReadAllText(preference).Trim() == "steam");
             backups.Refresh();
-            string problem = steamMode ? Steam.Start(Path.Combine(home, "steam_api64.dll")) : null;
+            if (!Direct && !Steam.Enabled && args.Length == 1 && args[0] == "--two-windows" && !backups.Pending)
+            {
+                // A preconfigured local pair never needs a LAN host scan or an invitation.
+                soloStart = true;
+                NewPage();
+                Shown += (s, e) => {
+                    if (IsOpen()) { Close(); return; }
+                    if (!Windowed(GameDir) || !Windowed(SecondDir))
+                    {
+                        Problem("Prepare both windowed copies with Two windows in the LAN launcher first.");
+                        Close();
+                        return;
+                    }
+                    Prepare(true, () => {
+                        if (!Windowed(GameDir) || !Windowed(SecondDir))
+                        {
+                            Problem("Set both FTL copies to windowed mode before using the two-window shortcut.");
+                            Close();
+                            return;
+                        }
+                        HostBoth();
+                    });
+                };
+                return;
+            }
+            string problem = steamMode ? Steam.Start(Runtime) : null;
             ShowHome();
+            steamPlay = Direct || SteamPlay(args);
+            if (OpenTitle(Direct, args, backups.Pending))
+            {
+                Shown += (s, e) => { Hide(); Prepare(false, StartMenu); };
+                return;
+            }
+            // Never treat Steam's command line as a lobby command during recovery.
+            if (steamPlay) args = new string[0];
             if (problem != null)
             {
                 Shown += (s, e) => Problem(problem + "\n\nChoose Steam to retry or Home network for LAN play.");
@@ -190,7 +265,7 @@ namespace FtlCoop
 
         bool StartSteam()
         {
-            string problem = Steam.Start(Path.Combine(home, "steam_api64.dll"));
+            string problem = Steam.Start(Runtime);
             if (problem != null) Problem(problem);
             return problem == null;
         }
@@ -207,7 +282,7 @@ namespace FtlCoop
             ShowHome();
         }
 
-        string GameDir { get { return Path.Combine(home, "game"); } }
+        string GameDir { get { return Direct ? Application.StartupPath : Path.Combine(home, "game"); } }
         string SecondDir { get { return Path.Combine(home, "game-2"); } }
 
         void LoadBackdrop()
@@ -367,6 +442,7 @@ namespace FtlCoop
 
         void Problem(string text)
         {
+            if (menuGame != null && !Visible) { menuNotice = text.Split('\n')[0]; return; }
             if (!Visible) FromTray();
             MessageBox.Show(this, text, Title, MessageBoxButtons.OK, MessageBoxIcon.Warning);
         }
@@ -531,6 +607,12 @@ namespace FtlCoop
             var copies = new Dictionary<string, string>();
             status.Text = "Checking installed game files ...";
             Work(() => {
+                if (Direct)
+                {
+                    if (second || Setup.Installed(GameDir) != parts.BuildNumber || !InstallGuard.MatchesGame(GameDir, SavePrefix, true))
+                        throw new IOException("The direct install changed. Uninstall with setup, verify FTL in Steam and reinstall.");
+                    return;
+                }
                 if (Setup.Installed(GameDir) != parts.BuildNumber || !InstallGuard.Matches(GameDir, SavePrefix)) copies[GameDir] = SavePrefix;
                 if (second && (Setup.Installed(SecondDir) != parts.BuildNumber || !InstallGuard.Matches(SecondDir, SavePrefix + "_2"))) copies[SecondDir] = SavePrefix + "_2";
             }, () => { status.Text = ""; FinishPrepare(copies, then); });
@@ -553,6 +635,7 @@ namespace FtlCoop
         sealed class HostEntry
         {
             public string Label;
+            public IPAddress Address;
             public ulong SteamId;
             public Action Join;
             public override string ToString() { return Label; }
@@ -573,6 +656,7 @@ namespace FtlCoop
             Say("JOIN A GAME", 560, 336, 200, 20, Look.White, 10);
             var list = Add(new ListBox { Font = Look.Font(10), ForeColor = Look.White, BackColor = Look.Dark,
                 IntegralHeight = false, BorderStyle = BorderStyle.FixedSingle }, 560, 360, 265, 94);
+            menuList = list;
             Action joinSelected = () => { var entry = list.SelectedItem as HostEntry; if (entry != null) entry.Join(); };
             list.DoubleClick += (s,e) => joinSelected();
             list.KeyDown += (s,e) => { if (e.KeyCode == Keys.Enter) { e.SuppressKeyPress = true; joinSelected(); } };
@@ -580,7 +664,7 @@ namespace FtlCoop
             Press("Refresh", 832, 406, 88, 40, ShowHome, 10);
 
             Press("Bug report (F9)", 412, 510, 134, 26, ReportFile, 9.5f);
-            Press("Two windows", 556, 510, 110, 26, () => Prepare(true, HostBoth), 9.5f);
+            if (!Direct) Press("Two windows", 556, 510, 110, 26, () => Prepare(true, HostBoth), 9.5f);
             Press("Backups", 676, 510, 80, 26, () => { Directory.CreateDirectory(Path.Combine(home, "backups")); Process.Start("explorer.exe", "\"" + Path.Combine(home, "backups") + "\""); }, 9.5f);
             Press("Folder", 766, 510, 80, 26, () => Process.Start("explorer.exe", "\"" + home + "\""), 9.5f);
             Press("Remove", 856, 510, 90, 26, RemoveAll, 9.5f);
@@ -613,7 +697,7 @@ namespace FtlCoop
                         return;
                     }
                     if (hosts.Count >= 256) return;
-                    hosts[ip] = new HostEntry { Label = host + "  (" + ip + ")", Join = () => Prepare(false, () => JoinLan(ip, host)) };
+                    hosts[ip] = new HostEntry { Address = ip, Label = host + "  (" + ip + ")", Join = () => Prepare(false, () => JoinLan(ip, host)) };
                     list.Items.Add(hosts[ip]);
                     if (list.SelectedIndex < 0) list.SelectedIndex = 0;
                 }));
@@ -722,7 +806,9 @@ namespace FtlCoop
                 c.Dispose();
                 return;
             }
+            menuNotice = "";
             link = Connect(c);
+            if (steamDoor != null) Steam.SetHosting(false);
             hostAddress = null;
             var steam = c as SteamPeer;
             allySteam = steam != null ? steam.Remote : 0;
@@ -757,6 +843,8 @@ namespace FtlCoop
 
         void Join(string name, Func<Peer> dial, string address, ulong steamId, string noAnswer)
         {
+            int attempt = ++joinGeneration;
+            joining = true;
             status.Text = "Joining " + name + " ...";
             new Thread(() =>
             {
@@ -766,6 +854,8 @@ namespace FtlCoop
                 catch (IOException) { }
                 OnScreen(() =>
                 {
+                    if (attempt != joinGeneration) { if (c != null) c.Dispose(); return; }
+                    joining = false;
                     status.Text = "";
                     if (c == null) { Problem(noAnswer); return; }
                     if ((c is SteamPeer) != steamMode || hosting || link != null || inGame) { c.Dispose(); return; }
@@ -806,7 +896,7 @@ namespace FtlCoop
             SendRules();
         }
 
-        void SendRules() { if (link != null && hosting) link.Send("RULES", Rules.Encode(level, veterans)); }
+        void SendRules() { if (link != null && hosting) link.Send("RULES", SelectedRules); }
 
         void LoadDifficulty()
         {
@@ -847,7 +937,7 @@ namespace FtlCoop
 
         void ResetAlly()
         {
-            allyHello = allyReady = false;
+            allyHello = allyReady = meReady = false;
             comparison = Compatibility.Waiting;
             waitingCheckpoint = null;
             contentDigest = allyDigest = allyCompatible = null;
@@ -906,6 +996,7 @@ namespace FtlCoop
             switch (m.Word)
             {
                 case "HELLO":
+                    menuNotice = "";
                     allyHello = true;
                     allyBuild = m.Int(1);
                     allyCompatible = m.Fields[3];
@@ -928,7 +1019,11 @@ namespace FtlCoop
                 case "RULES":
                     int value = m.Int(0), levelValue = value & 15;
                     if (!hosting && levelValue >= Rules.Easy && levelValue <= Rules.Hard &&
-                        value == Rules.Encode(levelValue, (value & 16) != 0)) hostRules = value;
+                        value == Rules.Encode(levelValue, (value & 16) != 0))
+                    {
+                        if (hostRules != value && meReady && !inGame) { meReady = false; link.Send("READY", 0); }
+                        hostRules = value;
+                    }
                     break;
                 case "PING": link.Send("PONG", m.Rest(0)); break;
                 case "PONG": ping = Math.Max(0, Environment.TickCount - m.Int(0)); break;
@@ -978,7 +1073,12 @@ namespace FtlCoop
             link = null;
             ResetAlly();
             if (inGame) return; // the games stay linked by themselves
-            if (hosting) { if (refresh != null) refresh(); return; }
+            if (hosting)
+            {
+                if (steamDoor != null) Steam.SetHosting(true);
+                if (refresh != null) refresh();
+                return;
+            }
 
             ShowHome();
             status.Text = (who == "" ? "The host" : who) + " closed the lobby.";
@@ -1115,7 +1215,7 @@ namespace FtlCoop
                     hosting ? (meReady && allyReady ? "Press LAUNCH to start FTL on both PCs." : "Press READY. When you are both ready, LAUNCH starts FTL on both PCs.") :
                     "Press READY. When you are both ready, the host starts FTL on both PCs.";
 
-                int shown = hosting ? Rules.Encode(level, veterans) : hostRules, shownLevel = shown & 15;
+                int shown = hosting ? SelectedRules : hostRules, shownLevel = shown & 15;
                 for (int i = 0; i < levels.Count; i++)
                 {
                     levels[i].Enabled = hosting;
@@ -1353,6 +1453,42 @@ namespace FtlCoop
             else StartGame(GameDir, false, TcpPeer.Dialing(hostAddress ?? link.Other.ToString(), Lan.Port));
         }
 
+        static bool Windowed(string dir)
+        {
+            try
+            {
+                string path = Path.Combine(dir, "settings.ini");
+                if (!File.Exists(path)) return false;
+                var options = File.ReadAllLines(path).Select(s => s.Trim()).ToArray();
+                return options.Contains("fullscreen=0") && !options.Any(s => s.StartsWith("fullscreen=") && s != "fullscreen=0")
+                    && (!options.Contains("manual=1") || (options.Contains("windowed=1") && !options.Contains("windowed=0")));
+            }
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) { return false; }
+        }
+
+        [StructLayout(LayoutKind.Sequential)]
+        struct WindowBounds { public int Left, Top, Right, Bottom; }
+        [DllImport("user32")] static extern bool GetWindowRect(IntPtr h, out WindowBounds rect);
+        [DllImport("user32")] static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int w, int height, uint flags);
+
+        void ArrangePair()
+        {
+            var screens = Screen.AllScreens.OrderByDescending(s => s.Primary).ToArray();
+            for (int i = 0; i < 2; i++)
+            {
+                games[i].Refresh();
+                IntPtr h = games[i].MainWindowHandle;
+                WindowBounds r;
+                if (h == IntPtr.Zero || !GetWindowRect(h,out r)) continue;
+                var area = screens[i % screens.Length].WorkingArea;
+                int dx = Math.Max(0,area.Width - (r.Right-r.Left));
+                int dy = Math.Max(0,area.Height - (r.Bottom-r.Top));
+                // Move once without resizing, changing Z order or taking focus.
+                SetWindowPos(h,IntPtr.Zero,area.Left+(screens.Length==1 ? i*dx : dx/2),
+                    area.Top+dy/2,0,0,0x0001 | 0x0004 | 0x0010);
+            }
+        }
+
         // Both games on this PC, mainly for trying things out
         void HostBoth()
         {
@@ -1371,8 +1507,12 @@ namespace FtlCoop
             StartGame(SecondDir, false, TcpPeer.Dialing("127.0.0.1", Lan.Port));
         }
 
+        bool linkedFromMenu;
+
         void ShowRunning(string heading)
         {
+            linkedFromMenu = menuGame != null && link != null;
+            EndMenu();
             report = new SessionReport(reportId, parts.BuildNumber);
             checkpoint = new CheckpointNotice(LatestToken);
             awaitingGame = inGame = true;
@@ -1394,7 +1534,7 @@ namespace FtlCoop
 
         bool StartGame(string dir, bool host, Func<Peer> connect)
         {
-            string exe = Path.Combine(dir, "FTLGame.exe");
+            string exe = Path.Combine(dir, GameBinary);
             var start = new ProcessStartInfo(exe) { WorkingDirectory = dir, UseShellExecute = false };
             Steam.WithoutSteamId(start); // FTL starts as it always has, whether or not we use Steam
             try { games.Add(Running(exe) ?? Process.Start(start)); }
@@ -1409,7 +1549,10 @@ namespace FtlCoop
             var bridge = new Bridge(dir, host, parts.BuildNumber, connect, text =>
                 OnScreen(() => { if (inGame && report == session && status != null) status.Text = text; }));
             if (link != null && !steamMode) bridge.Invite = invite;
-            if (host) bridge.Settings = Rules.Encode(level, veterans); // the guest's game takes the host's
+            // Seed both local windows before the first peer frame arrives.
+            bridge.GameBinary = GameBinary;
+            bridge.Settings = host || dir == SecondDir ? SelectedRules : hostRules;
+            if (linkedFromMenu) bridge.TitleOptions = 0x200 | (backups.HasSave ? 0x400 : 0);
             bridges.Add(bridge);
             new Thread(bridge.Run) { IsBackground = true }.Start();
             return true;
@@ -1418,7 +1561,7 @@ namespace FtlCoop
         // The game may still be open from before
         static Process Running(string exe)
         {
-            foreach (var p in Process.GetProcessesByName("FTLGame"))
+            foreach (var p in Process.GetProcessesByName(Path.GetFileNameWithoutExtension(exe)))
             {
                 try { if (string.Equals(p.MainModule.FileName, exe, StringComparison.OrdinalIgnoreCase)) return p; }
                 catch (System.ComponentModel.Win32Exception) { } // not ours
@@ -1476,7 +1619,7 @@ namespace FtlCoop
             if (report == null) return;
             if (inGame) Sample();
             report.Finish(reason, code);
-            if (reason != SessionEnd.Closed && reason != SessionEnd.Stopped)
+            if (report.ProfileWarning || (reason != SessionEnd.Closed && reason != SessionEnd.Stopped))
             {
                 var saved = report.Archive(SessionReport.Folder);
                 Notify(Title, saved ? "Diagnostic report saved locally. Open Reports from the tray." :
@@ -1488,8 +1631,9 @@ namespace FtlCoop
         void Tick()
         {
             ticks++;
+            if (menuGame != null) { TickMenu(); if (leaving || IsDisposed) return; }
             if (inGame && ticks % 2 == 0) Sample();
-            if (games.Count > 0) Watch();
+            if (games.Count > 0) { Watch(); if (leaving || IsDisposed) return; }
             if (ticks % 2 == 0 && link != null) link.Send("PING", Environment.TickCount);
             if (ticks % 4 == 0)
             {
@@ -1513,6 +1657,11 @@ namespace FtlCoop
         {
             if (games.Any(g => g.HasExited))
             {
+                if (soloStart && games.Any(g => !g.HasExited) && games.Where(g => g.HasExited).All(g => g.ExitCode == 0))
+                {
+                    status.Text = "Close the second local game to finish.";
+                    return;
+                }
                 bool early = DateTime.UtcNow - started < TimeSpan.FromSeconds(10);
                 bool partial = games.Any(g => !g.HasExited);
                 // Only the primary profile belongs to this backup store. The process has closed its handles.
@@ -1525,26 +1674,54 @@ namespace FtlCoop
                 }
                 var reason = code.HasValue && code != 0 ? SessionEnd.GameError :
                     partial ? SessionEnd.LocalWindowClosed : early ? SessionEnd.EarlyExit : SessionEnd.Closed;
-                EndReport(reason, code);
-                StopAll();
-                if (reason == SessionEnd.GameError)
+                string profileNotice = "";
+                if (report != null)
                 {
-                    Problem("FTL exited with code " + code + ". Keep both F9 reports. Check the latest shared save before restarting." +
-                        (partial ? " Close the other local window first." : ""));
+                    string docs = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
+                    string folder = string.IsNullOrEmpty(docs) ? null : Path.Combine(docs, "My Games", "FasterThanLight");
+                    if (games[0].HasExited) report.Primary = SessionReport.CheckProfile(folder, SavePrefix);
+                    if (games.Count > 1 && games[1].HasExited) report.Secondary = SessionReport.CheckProfile(folder, SavePrefix + "_2");
+                    if (report.ProfileWarning)
+                        profileNotice = "Check your co-op profile before playing again. Primary " + report.Primary +
+                            (games.Count > 1 ? ", second " + report.Secondary : "") +
+                            ". Keep the profile and backup files in Documents\\My Games\\FasterThanLight. This check is separate from Continue.";
+                }
+                EndReport(reason, code);
+                if ((directStart || soloStart) && !Visible && reason == SessionEnd.Closed && profileNotice.Length == 0 &&
+                    !backups.Pending && backups.Warning == null)
+                {
+                    leaving = true;
+                    StopAll();
+                    Close();
                     return;
                 }
-                if (partial) Problem("One local game closed. Close the other window before restarting.");
-                else if (early) Problem("FTL closed right after it started. Start Steam, then try again.");
+                StopAll();
+                string message = "";
+                if (reason == SessionEnd.GameError)
+                {
+                    message = "FTL exited with code " + code + ". Keep both F9 reports. Check the latest shared save before restarting." +
+                        (partial ? " Close the other local window first." : "");
+                }
+                else if (partial) message = "One local game closed. Close the other window before restarting.";
+                else if (early) message = "FTL closed right after it started. Start Steam, then try again.";
+                if (profileNotice.Length > 0) message = message.Length == 0 ? profileNotice : message + "\r\n\r\n" + profileNotice;
+                if (message.Length > 0) Problem(message);
                 return;
             }
             if (awaitingGame && bridges.All(b => b.Connections > 0))
             {
                 awaitingGame = false;
+                if (soloStart && games.Count == 2)
+                {
+                    try { ArrangePair(); }
+                    catch (InvalidOperationException) { } // a game exited during placement
+                    catch (System.ComponentModel.Win32Exception) { } // placement is optional
+                }
                 try
                 {
                     string marker = Path.Combine(home, "linked-version.txt");
                     if (!File.Exists(marker) || ((File.GetAttributes(marker) & FileAttributes.ReparsePoint) == 0 &&
-                        new FileInfo(marker).Length < 64 && Regex.IsMatch(File.ReadAllText(marker), @"^[0-9.]+-beta\.\d+$")))
+                        new FileInfo(marker).Length < 64 && Regex.IsMatch(File.ReadAllText(marker), @"^[0-9.]+-(?:alpha|beta)\.\d+$")))
                         File.WriteAllText(marker, Dependency.Version, System.Text.Encoding.ASCII);
                 }
                 catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) { }
@@ -1595,6 +1772,8 @@ namespace FtlCoop
             if (steamGame != null) { steamGame.Dispose(); steamGame = null; }
             inGame = false;
             if (IsDisposed || leaving) return;
+            // A lost lobby link must not expose a seat until the run ends.
+            if (steamDoor != null && link == null) Steam.SetHosting(true);
             meReady = false;
             if (link != null) link.Send("READY", 0);
             FromTray();
@@ -1640,20 +1819,21 @@ namespace FtlCoop
         {
             if (leaving || e.CloseReason != CloseReason.UserClosing) return;
             if (working) { e.Cancel = true; return; } // a copy is being written
-            if (games.Count > 0) { e.Cancel = true; ToTray(); return; }
+            if (games.Count > 0 || menuGame != null) { e.Cancel = true; ToTray(); return; }
             if (link != null) { link.Send("BYE"); Thread.Sleep(150); }
         }
 
         // Windows does not let anyone replace or delete the files of a running game
         bool IsOpen()
         {
-            if (new[] { GameDir, SecondDir }.All(dir => Running(Path.Combine(dir, "FTLGame.exe")) == null)) return false;
+            if (new[] { GameDir, SecondDir }.All(dir => Running(Path.Combine(dir, GameBinary)) == null)) return false;
             Problem("Close FTL first, then try again.");
             return true;
         }
 
         void RemoveAll()
         {
+            if (Direct) { Problem("Close FTL, run setup and choose Uninstall in the Steam folder."); return; }
             if (IsOpen()) return;
             if (backups.Pending) { Problem("Finish the pending restore with your partner first."); return; }
             if (MessageBox.Show(this, "Remove the modded copy of FTL from this PC? Your normal FTL and all saves stay.", Title,
