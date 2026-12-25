@@ -59,11 +59,9 @@ Missiles and bombs always charge at their usual speed.
 
 [![Both players ready in the FTL Co-op lobby with Hard and Veterans enabled](docs/screenshots/coop-lobby.png)](docs/screenshots/coop-lobby.png)
 
-*Local playtest with a simulated Steam invitation.*
-
 </details>
 
-I’ve played a few campaigns and ironed out a bunch of bugs, but this is still.. well I vibe-coded it so make of that what you will.. my Lua skills are a work in progress, could not mess with hyperspace even if I tried!! heh. If something breaks let me know
+I’ve played a few campaigns and ironed out a bunch of bugs, but it is still a beta, this is an AI-assisted mod, If something breaks let me know
 <details>
 <summary><strong>Build from source</strong></summary>
 
